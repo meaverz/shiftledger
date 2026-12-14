@@ -39,7 +39,7 @@ Microsoft erlaubt Web-Apps den Zugriff auf OneDrive nur über eine eigene App-Re
    - **Umleitungs-URI**: Plattform **Single-Page-Webanwendung (SPA)**, Adresse `https://meaverz.github.io/shiftledger/`
      (genau so, mit `/` am Ende)
 4. **Registrieren**. Auf der Übersichtsseite die **Anwendungs-ID (Client-ID)** kopieren.
-5. Die Client-ID in `index.html` bei `const OD_CLIENT_DEFAULT=''` eintragen (oder zum Testen in der App unter
+5. Die Client-ID in `index.html` bei `const OD_CLIENT_DEFAULT` eintragen (ist bereits erledigt) (oder zum Testen in der App unter
    *Einstellungen → Client-ID*). Die Client-ID ist kein Geheimnis und darf öffentlich im Code stehen.
 6. In der App auf jedem Gerät einmal **Mit OneDrive verbinden** tippen und anmelden.
 

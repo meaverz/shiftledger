@@ -590,7 +590,7 @@ navigator.storage?.persist?.().catch(()=>{});
 addEventListener('storage',e=>{if(e.key!==LS)return;items=new Map();try{for(const o of JSON.parse(e.newValue||'[]'))items.set(o.id,o);dead=JSON.parse(localStorage.getItem(LS+'.del')||'{}')}catch{}render()});
 /* ---------- OneDrive-Synchronisierung ----------
    Client-ID der App-Registrierung in Microsoft Entra (siehe README). */
-const OD_CLIENT_DEFAULT='';
+const OD_CLIENT_DEFAULT='e90f66ac-0408-409f-b88a-bce88deba07f';
 const OD_AUTH='https://login.microsoftonline.com/common/oauth2/v2.0';
 const OD_SCOPE='openid profile offline_access Files.ReadWrite.AppFolder';
 const OD_FILE='https://graph.microsoft.com/v1.0/me/drive/special/approot:/shiftledger.json';
