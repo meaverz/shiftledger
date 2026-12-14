@@ -23,10 +23,20 @@ h1{font-size:22px}h2{font-size:clamp(28px,4vw,40px);margin-bottom:18px}h3{font-s
 .wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
 header{border-top:8px solid var(--red);border-bottom:2px solid var(--ink);position:sticky;top:0;background:var(--bg);z-index:5}
 header .wrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding-block:10px}
-nav{display:flex;gap:2px;overflow-x:auto;flex:1}@media(max-width:700px){nav{order:3;flex-basis:100%}header .wrap{gap:6px 12px;justify-content:space-between}}
-nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 14px;font-weight:600;border-radius:4px;min-height:44px;display:flex;align-items:center}
-nav a[aria-current]{background:var(--ink);color:var(--bg)}
+header .wrap{position:relative}
+h1 a{color:inherit;text-decoration:none}
+#cur{font-weight:600;color:var(--mute);flex:1}
+#cur::before{content:"/";margin-right:12px;color:var(--line)}
+#menuB{display:flex;align-items:center;gap:8px}
+#menuB svg{width:14px;height:14px;transition:transform .15s}#menuB[aria-expanded=true] svg{transform:rotate(180deg)}
+#menu{position:absolute;right:clamp(16px,3vw,32px);top:calc(100% + 2px);background:var(--bg);border:2px solid var(--ink);border-top:0;border-radius:0 0 4px 4px;min-width:250px;padding:6px;display:grid;box-shadow:0 12px 28px rgb(0 0 0/.18)}
+#menu[hidden]{display:none}
+#menu a{color:var(--ink);text-decoration:none;padding:10px 14px;font-weight:600;border-radius:4px;min-height:44px;display:flex;align-items:center}
+#menu a:hover{background:var(--grey)}
+#menu a[aria-current]{background:var(--ink);color:var(--bg)}
 #sync{font-size:13px;color:var(--mute)}
+@media(max-width:600px){#sync{display:none}}
+.resline{font-size:16px;margin:4px 0 0;padding:12px 0;border-bottom:1px solid var(--line)}
 main{padding:28px 0 80px}
 section[data-v]{display:none}section[data-v].on{display:block}
 label{display:block;font-size:14px;font-weight:600;color:var(--mute)}
@@ -99,11 +109,13 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <header><div class="wrap">
-<h1><a href="#start" style="color:inherit;text-decoration:none">ShiftLedger</a></h1>
-<nav>
+<h1><a href="#start">ShiftLedger</a></h1>
+<span id="cur"></span>
+<span id="sync">Lädt …</span>
+<button type="button" id="menuB" aria-expanded="false" aria-controls="menu">Menü<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<nav id="menu" hidden aria-label="Hauptmenü">
 <a href="#start">Start</a><a href="#auftrag">Auftrag</a><a href="#fahrten">Fahrtenbuch</a><a href="#finanzen">Finanzen</a><a href="#rechnungen">Rechnungen</a><a href="#einstellungen">Einstellungen</a>
 </nav>
-<span id="sync">Lädt …</span>
 </div></header>
 
 <main class="wrap">
@@ -111,6 +123,7 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 <section data-v="start">
 <h2 id="hTitle">Überblick</h2>
 <div class="kpis" id="hKpi"></div>
+<p class="resline" id="hRes"></p>
 <div class="home">
 <div><h3>Fahrten, die noch bestätigt werden müssen</h3><div id="hTrips"></div></div>
 <div><h3>Anstehende Aufträge</h3><div id="hJobs"></div><h3>Offene Rechnungen</h3><div id="hInv"></div></div>
@@ -132,20 +145,20 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 <datalist id="clients"></datalist>
 <div>
 <label>Art der Schicht</label>
-<div class="seg" role="group" aria-label="Schichtart" id="jType" style="margin-top:4px"><button type="button" data-t="8" aria-pressed="false">8 h</button><button type="button" data-t="12" aria-pressed="true">12 h</button><button type="button" data-t="24" aria-pressed="false">24 h</button></div>
+<div class="seg" role="group" aria-label="Schichtart" id="jType" style="margin-top:4px"><button type="button" data-t="8" aria-pressed="false">8 h</button><button type="button" data-t="12" aria-pressed="false">12 h</button><button type="button" data-t="24" aria-pressed="false">24 h</button></div>
 </div>
 <div class="grid g3">
-<label>Anzahl Schichten<input id="jCount" type="number" min="1" max="60" value="4" inputmode="numeric"></label>
+<label>Anzahl Schichten<input id="jCount" type="number" min="1" max="60" inputmode="numeric"></label>
 <label>Stundensatz €<input id="jRate" type="number" step="0.5" min="0" inputmode="decimal"></label>
-<label>Strecke einfach km<input id="jKm" type="number" step="1" min="0" value="45" inputmode="decimal"></label>
+<label>Strecke einfach km<input id="jKm" type="number" step="1" min="0" inputmode="decimal"></label>
 </div>
 <div class="grid g2">
 <label class="chk"><input type="checkbox" id="jRt" checked>Hin- und Rückfahrt</label>
 <label class="chk"><input type="checkbox" id="jPer" checked>Eine Fahrt je Schicht</label>
 </div>
 <div class="grid g2">
-<label>Fahrtkostenerstattung Auftraggeber €/km<input id="jReimb" type="number" step="0.01" min="0" value="0" inputmode="decimal"></label>
-<label>Sonstige Kosten € (Unterkunft, Parken …)<input id="jOther" type="number" step="0.01" min="0" value="0" inputmode="decimal"></label>
+<label>Fahrtkostenerstattung Auftraggeber €/km<input id="jReimb" type="number" step="0.01" min="0" placeholder="0" inputmode="decimal"></label>
+<label>Sonstige Kosten € (Unterkunft, Parken …)<input id="jOther" type="number" step="0.01" min="0" placeholder="0" inputmode="decimal"></label>
 </div>
 <div class="realonly">
 <label>Erster Dienst<input id="jStart" type="date"></label>
@@ -192,6 +205,7 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 <button id="fCsv">CSV-Export</button>
 <button id="fAddOut">Ausgabe</button><button class="pri" id="fAddIn">Einnahme</button></div></div>
 <div class="kpis" id="fKpi"></div>
+<p class="resline" id="fRes"></p>
 <div class="cols">
 <div>
 <h3>Monate</h3>
@@ -306,44 +320,53 @@ function toast(msg,undo){$('#toastT').textContent=msg;const b=$('#toastB');b.sty
 
 /* ---------- Routing ---------- */
 const VIEWS=['start','auftrag','fahrten','finanzen','rechnungen','einstellungen'];
-function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'start';document.body.classList.toggle('sim',sim&&v==='auftrag');$$('section[data-v]').forEach(s=>s.classList.toggle('on',s.dataset.v===v));$$('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v))}
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'start';document.body.classList.toggle('sim',sim&&v==='auftrag');$$('section[data-v]').forEach(s=>s.classList.toggle('on',s.dataset.v===v));$$('#menu a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.toggleAttribute('aria-current',on);if(on)$('#cur').textContent=a.textContent});menu(false)}
+function menu(open){$('#menu').hidden=!open;$('#menuB').setAttribute('aria-expanded',open);if(open)($('#menu a[aria-current]')||$('#menu a')).focus()}
+$('#menuB').onclick=e=>{e.stopPropagation();menu($('#menu').hidden)};
+$('#menu').onclick=e=>{if(e.target.closest('a'))menu(false)};
+document.addEventListener('click',e=>{if(!$('#menu').hidden&&!e.target.closest('#menu'))menu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#menu').hidden){menu(false);$('#menuB').focus()}});
 addEventListener('hashchange',route);route();
 
 /* ---------- Auftragsrechner ---------- */
-let jType=12,rateTouched=false,sims=[];
+let jType=0,sims=[];
+const ratePh=()=>{$('#jRate').placeholder=jType?`${num(S()['rate'+jType],2)} (Standard)`:''};
 const val=id=>parseFloat($(id).value)||0;
 function setMode(s){sim=s;$('#auftragV').classList.toggle('simon',s);document.body.classList.toggle('sim',s&&location.hash.slice(1)==='auftrag');$('#mSim').setAttribute('aria-pressed',s);$('#mReal').setAttribute('aria-pressed',!s);$('#simList').style.display=s&&sims.length?'flex':'none';calc()}
 $('#mReal').onclick=()=>setMode(false);$('#simOff').onclick=()=>setMode(false);$('#mSim').onclick=()=>setMode(true);
-$('#jType').onclick=e=>{const b=e.target.closest('button');if(!b)return;jType=+b.dataset.t;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(!rateTouched)$('#jRate').value=S()['rate'+jType];buildDates();calc()};
-$('#jRate').oninput=()=>{rateTouched=true};
-function buildDates(){const n=Math.min(60,Math.max(1,Math.round(val('#jCount'))));const st=$('#jStart').value||today();const old=$$('#dates input').map(i=>i.value);const step=jType===24?2:1;
+$('#jType').onclick=e=>{const b=e.target.closest('button');if(!b)return;jType=+b.dataset.t;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed',x===b));ratePh();buildDates();calc()};
+function buildDates(){const n=Math.min(60,Math.max(0,Math.round(val('#jCount'))));const st=$('#jStart').value;if(!st||!n){$('#dates').innerHTML='';return}const old=$$('#dates input').map(i=>i.value);const step=jType===24?2:1;
 $('#dates').innerHTML=Array.from({length:n},(_,i)=>`<input type="date" aria-label="Schicht ${i+1}" value="${esc(old[i]&&i<old.length-0&&!dirtyStart?old[i]:addDays(st,i*step))}">`).join('');dirtyStart=false}
 let dirtyStart=false;
 $('#jStart').onchange=()=>{dirtyStart=true;buildDates()};
-$('#jCount').addEventListener('change',buildDates);
+$('#jCount').addEventListener('input',buildDates);
 $('#jf').addEventListener('input',calc);
 $('#jClient').addEventListener('change',()=>{const j=all('job').filter(j=>j.client===$('#jClient').value).sort((a,b)=>b.created.localeCompare(a.created))[0];if(j){$('#jAddr').value=j.addr||'';$('#jKm').value=j.km;$('#jReimb').value=j.reimb||0;calc()}});
 
 function compute(){
- const s=S(),n=Math.max(0,Math.round(val('#jCount'))),rate=val('#jRate'),km=val('#jKm'),rt=$('#jRt').checked,per=$('#jPer').checked;
- const trips=n?(per?n:1):0,kmTrip=km*(rt?2:1),kmTot=kmTrip*trips,hours=jType*n;
+ const s=S(),T=jType||0,n=T?Math.max(0,Math.round(val('#jCount'))):0,rate=$('#jRate').value===''?(T?+s['rate'+T]||0:0):val('#jRate'),km=val('#jKm'),rt=$('#jRt').checked,per=$('#jPer').checked;
+ const trips=n?(per?n:1):0,kmTrip=km*(rt?2:1),kmTot=kmTrip*trips,hours=T*n;
  const pay=hours*rate,reim=kmTot*val('#jReimb'),rev=pay+reim,travel=kmTot*s.kmRate,other=val('#jOther'),cost=travel+other,profit=rev-cost;
- const drive=s.speed>0?kmTot/s.speed:0,eff=hours+drive>0?profit/(hours+drive):0,tax=Math.max(0,profit)*s.reserve/100;
- const vma=s.vma?n*(jType===24?28:jType===12?14:(km>0?14:0)):0;
- return {n,rate,km,rt,per,trips,kmTrip,kmTot,hours,pay,reim,rev,travel,other,cost,profit,drive,eff,tax,net:profit-tax,vma,target:s.target,kmRate:s.kmRate};
+ const drive=s.speed>0?kmTot/s.speed:0,eff=hours+drive>0?profit/(hours+drive):0;
+ const y=+($('#jStart').value||today()).slice(0,4),before=yearBase(y),taxable=Math.max(0,Math.max(0,before+profit)-Math.max(0,before)),offset=profit>0?profit-taxable:0,tax=taxable*s.reserve/100;
+ const vma=s.vma?n*(T===24?28:T===12?14:(km>0?14:0)):0;
+ return {n,rate,km,rt,per,trips,kmTrip,kmTot,hours,pay,reim,rev,travel,other,cost,profit,drive,eff,tax,net:profit-tax,vma,target:s.target,kmRate:s.kmRate,y,before,taxable,offset,reserve:s.reserve};
 }
 function calc(){
  const r=compute();
- $('#rProfit').textContent=eur(r.profit);
+ $('#rProfit').textContent=r.n?eur(r.profit):'–';
  const ok=r.eff>=r.target;
- $('#rVerdict').innerHTML=r.n?`<span style="color:${ok?'var(--ink)':'var(--red)'}">${ok?'Lohnt sich':'Lohnt sich eher nicht'}</span> · ${eur(r.eff)} pro Stunde inkl. Fahrzeit`:'Bitte Schichten eingeben';
+ $('#rVerdict').innerHTML=r.n?`<span style="color:${ok?'var(--ink)':'var(--red)'}">${ok?'Lohnt sich':'Lohnt sich eher nicht'}</span> · ${eur(r.eff)} pro Stunde inkl. Fahrzeit`:(jType?'Bitte Anzahl der Schichten eingeben':'Bitte Schichtart und Anzahl der Schichten wählen');
+ if(!r.n){$('#rSplit').innerHTML='';$('#rSum').innerHTML='';return}
  const T=Math.max(r.rev,r.cost,1),w=x=>Math.max(0,x)/T*100;
  $('#rSplit').innerHTML=`<i class="in" style="width:${w(r.net)}%"></i><i style="width:${w(r.tax)}%;background:var(--mute)"></i><i class="out" style="width:${w(r.cost)}%"></i>`;
  const L=[[`Honorar · ${r.n} × ${jType} h × ${eur(r.rate)}`,eur(r.pay)]];
  if(r.reim)L.push([`Fahrtkostenerstattung`,eur(r.reim)]);
  L.push([`Fahrtkosten · ${num(r.kmTot)} km × ${eur(r.kmRate)}`,'− '+eur(r.travel)]);
  if(r.other)L.push(['Sonstige Kosten','− '+eur(r.other)]);
- L.push(['Gewinn vor Steuern',eur(r.profit),'tot'],[`Steuerrücklage ${S().reserve} %`,'− '+eur(r.tax)],['Bleibt dir',eur(r.net),'tot'],
+ L.push(['Gewinn vor Steuern',eur(r.profit),'tot'],[`Jahresergebnis ${r.y} bisher`,eur(r.before)]);
+ if(r.offset>0)L.push(['Verlustausgleich – keine Rücklage nötig',eur(r.offset)]);
+ L.push([`Steuerrücklage ${r.reserve} % auf ${eur(r.taxable)}`,'− '+eur(r.tax)],['Bleibt dir',eur(r.net),'tot'],
  ['Zeit gesamt',`${num(r.hours)} h Dienst + ${num(r.drive,1)} h Fahrt`],[`Fahrten`,`${r.trips} × ${num(r.kmTrip)} km`]);
  if(r.vma)L.push(['Verpflegungsmehraufwand (absetzbar)',eur(r.vma)]);
  $('#rSum').innerHTML=L.map(([a,b,c])=>`<dt class="${c||''}">${esc(a)}</dt><dd class="${c||''}">${esc(b)}</dd>`).join('');
@@ -351,7 +374,9 @@ function calc(){
 $('#jSave').onclick=()=>{
  const r=compute(),client=$('#jClient').value.trim();
  if(!client){$('#jClient').focus();toast('Bitte Auftraggeber eintragen');return}
- if(!r.n){$('#jCount').focus();return}
+ if(!jType){toast('Bitte Schichtart wählen');return}
+ if(!r.n){$('#jCount').focus();toast('Bitte Anzahl der Schichten eingeben');return}
+ if(!$('#jStart').value){$('#jStart').focus();toast('Bitte ersten Dienst eintragen');return}
  const dates=$$('#dates input').map(i=>i.value).filter(Boolean).sort();
  if(!dates.length)dates.push(today());
  const s=S(),id=nid();
@@ -362,12 +387,14 @@ $('#jSave').onclick=()=>{
  if(r.other)os.push({kind:'tx',id:nid(),date:dates[0],type:'out',amount:r.other,cat:'Sonstiges',label:'Sonstige Kosten '+client,jobId:id});
  put(...os);
  toast(`Auftrag angelegt · ${trips.length} Fahrt${trips.length>1?'en':''} als geplant eingetragen`);
+ resetJob();
 };
 $('#simKeep').onclick=()=>{const r=compute();sims.push({label:`${$('#jClient').value||'Ohne Name'} · ${r.n} × ${jType} h · ${num(r.km)} km`,r});renderSims()};
 function renderSims(){const el=$('#simList');el.style.display=sim&&sims.length?'flex':'none';const best=Math.max(...sims.map(s=>s.r.eff));
  el.innerHTML=`<h3>Vergleich</h3><table><thead><tr><th>Variante</th><th class="n">Gewinn</th><th class="n">€/h eff.</th><th></th></tr></thead><tbody>${sims.map((s,i)=>`<tr><td>${s.r.eff===best?'<b>':''}${esc(s.label)}${s.r.eff===best?'</b>':''}</td><td class="n">${eur(s.r.profit)}</td><td class="n">${eur(s.r.eff)}</td><td><button class="sm" data-rs="${i}" aria-label="Entfernen">✕</button></td></tr>`).join('')}</tbody></table>`}
 $('#simList').onclick=e=>{const b=e.target.closest('[data-rs]');if(b){sims.splice(+b.dataset.rs,1);renderSims()}};
-$('#jReset').onclick=()=>{$('#jf').reset();rateTouched=false;$('#jRate').value=S()['rate'+jType];$('#jStart').value=today();dirtyStart=true;buildDates();calc()};
+function resetJob(){$('#jf').reset();jType=0;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed','false'));ratePh();$('#dates').innerHTML='';calc()}
+$('#jReset').onclick=resetJob;
 
 /* ---------- Ableitungen ---------- */
 const invOf=jobId=>all('inv').find(i=>i.jobId===jobId);
@@ -382,6 +409,10 @@ function ledger(y){
  for(const j of all('job'))if(!invOf(j.id))rows.push({date:j.dates[j.dates.length-1],label:`Auftrag ${j.client} (noch ohne Rechnung)`,cat:'Honorar',amt:+j.total,src:'Auftrag',ref:j.id,plan:true});
  return rows.filter(r=>r.date&&r.date.startsWith(Y)).sort((a,b)=>b.date.localeCompare(a.date));
 }
+function yearBase(y){return ledger(y).filter(r=>!(r.src==='Wiederkehrend'&&r.plan)).reduce((a,r)=>a+r.amt,0)}
+function resText(y,profit){const p=S().reserve,exp=yearBase(y);
+ const a=profit>0?`<b>Steuerrücklage ${y}: ${eur(profit*p/100)}</b> (${p} % vom bisherigen Gewinn).`:`<b>Noch keine Steuerrücklage nötig</b> – ${profit<0?`aktuell ${eur(-profit)} Verlust, den die nächsten Einnahmen zuerst ausgleichen.`:'noch kein Gewinn.'}`;
+ return a+(Math.abs(exp-profit)>0.005?` <span class="note">Mit offenen Aufträgen, Rechnungen und Fahrten: ${exp>0?eur(exp*p/100):'0,00 €'} Rücklage.</span>`:'')}
 function years(){const ys=new Set([new Date().getFullYear()]);for(const o of items.values())for(const d of [o.date,o.start,...(o.dates||[])])if(d)ys.add(+d.slice(0,4));return [...ys].sort((a,b)=>b-a)}
 function fillYears(sel){const cur=sel.value||String(new Date().getFullYear());sel.innerHTML=years().map(y=>`<option${String(y)===cur?' selected':''}>${y}</option>`).join('')}
 
@@ -394,6 +425,7 @@ function renderHome(){
  const sum=f=>rows.filter(f).reduce((a,r)=>a+r.amt,0);
  const inc=sum(r=>!r.plan&&r.amt>0),out=-sum(r=>!r.plan&&r.amt<0),pin=sum(r=>r.plan&&r.amt>0);
  $('#hTitle').textContent=`Überblick ${y}`;
+ $('#hRes').innerHTML=resText(y,inc-out);
  $('#hKpi').innerHTML=`<div><b>${eur(inc)}</b><span>Einnahmen</span></div><div><b class="neg">${eur(out)}</b><span>Ausgaben</span></div><div><b>${eur(inc-out)}</b><span>Gewinn</span></div><div><b style="color:var(--mute)">${eur(pin)}</b><span>noch erwartete Einnahmen</span></div>`;
  const ts=all('trip').filter(x=>x.status!=='bestaetigt'&&x.date<=t).sort((a,b)=>a.date.localeCompare(b.date));
  $('#hTrips').innerHTML=ts.length?ts.map(x=>`<div class="li"><div><b>${de(x.date)}</b> · ${esc(x.to)}<div class="note">${num(x.km,1)} km · ${eur(x.km*s.kmRate)}</div></div><button class="sm pri" data-conf="${esc(x.id)}">Bestätigen</button></div>`).join('')+(ts.length>1?`<button class="sm" style="margin-top:12px" data-confall>Alle ${ts.length} bestätigen</button>`:''):'<p class="empty">Alles bestätigt.</p>';
@@ -442,6 +474,7 @@ function renderFin(){
  const sum=(f)=>rows.filter(f).reduce((a,r)=>a+r.amt,0);
  const inc=sum(r=>!r.plan&&r.amt>0),out=-sum(r=>!r.plan&&r.amt<0),pin=sum(r=>r.plan&&r.amt>0),pout=-sum(r=>r.plan&&r.amt<0);
  $('#fTitle').textContent=`Finanzen ${y}`;
+ $('#fRes').innerHTML=resText(y,inc-out);
  $('#fKpi').innerHTML=`<div><b>${eur(inc)}</b><span>Einnahmen</span></div><div><b class="neg">${eur(out)}</b><span>Ausgaben</span></div><div><b>${eur(inc-out)}</b><span>Gewinn</span></div><div><b style="color:var(--mute)">${eur(pin-pout)}</b><span>noch offen: +${eur(pin)} / −${eur(pout)}</span></div>`;
  const M=Array.from({length:12},(_,m)=>{const mm=y+'-'+p2(m+1),r=rows.filter(x=>x.date.startsWith(mm)),s=f=>Math.abs(r.filter(f).reduce((a,x)=>a+x.amt,0));return {i:s(x=>!x.plan&&x.amt>0),o:s(x=>!x.plan&&x.amt<0),pi:s(x=>x.plan&&x.amt>0),po:s(x=>x.plan&&x.amt<0)}});
  const mx=Math.max(1,...M.map(m=>Math.max(m.i+m.pi,m.o+m.po)));const w=v=>v/mx*100;
@@ -542,7 +575,7 @@ $('#bExp').onclick=()=>save(`ShiftLedger_Backup_${today()}.json`,JSON.stringify(
 $('#bImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const a=JSON.parse(await f.text());if(!Array.isArray(a))throw 0;const ok=a.filter(o=>o&&typeof o.id==='string'&&['settings','job','trip','tx','rec','inv'].includes(o.kind));put(...ok);toast(`${ok.length} Einträge eingespielt`)}catch{toast('Datei konnte nicht gelesen werden')}e.target.value=''};
 
 /* ---------- Start ---------- */
-$('#jStart').value=today();$('#jRate').value=S().rate12;dirtyStart=true;buildDates();calc();render();
+calc();render();
 $('#sync').textContent='Auf diesem Gerät gespeichert';
 $('#pdfNote').textContent='PDFs entstehen direkt im Browser aus deinen Angaben in den Einstellungen.';
 $('#storeNote').textContent='Deine Daten liegen nur in diesem Browser auf diesem Gerät, nichts wird an einen Server geschickt. Lade regelmäßig ein Backup herunter – damit kannst du die Daten auch auf ein anderes Gerät übertragen.';

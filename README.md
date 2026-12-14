@@ -9,7 +9,7 @@ Büro-App für Freiberufler im Rettungsdienst. Sie läuft komplett im Browser, a
   - *Auftrag anlegen*: Fahrten landen als „geplant“ im Fahrtenbuch
   - *Simulation*: nichts wird gespeichert, die Seite ist dabei rot eingefärbt
 - **Fahrtenbuch**: Fahrten bestätigen, bearbeiten, nachtragen. Nur bestätigte Fahrten zählen als Ausgabe
-- **Finanzen**: Jahresübersicht nach Monaten und Kategorien, wiederkehrende Ausgaben, CSV-Export
+- **Finanzen**: Jahresübersicht nach Monaten und Kategorien, wiederkehrende Ausgaben, CSV-Export, Steuerrücklage nach EÜR-Logik (Verluste vom Jahresanfang werden zuerst ausgeglichen)
 - **Rechnungen**: aus Aufträgen erzeugen, als PDF herunterladen, als bezahlt markieren
 - **Einstellungen**: Absenderdaten, Stundensätze, km-Satz, Steuerhinweis, Backup/Wiederherstellung
 
