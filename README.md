@@ -12,6 +12,7 @@ Die App läuft im Browser, auch offline, und lässt sich auf Handy und PC wie ei
 - **Auftrag**: Rechner für 8-, 12- und 24-Stunden-Schichten, wahlweise mit Stundensatz, Preis pro Schicht oder Festpreis. Er zeigt sofort Honorar, Fahrtkosten, Gewinn, Steuerrücklage und deinen Stundenlohn inklusive Fahrzeit
   - *Auftrag anlegen*: Die Fahrten landen als „geplant“ im Fahrtenbuch
   - *Simulation*: Durchrechnen, ob sich ein Auftrag lohnt. Es wird nichts gespeichert, die Seite ist dabei rot eingefärbt
+  - *Strecke automatisch*: Gib eine Postleitzahl oder einen Ort ein, dann rechnet die App die Strecke zum ungünstigsten Punkt dieses Gebiets aus (Worst Case). Voraussetzung: Deine Startadresse ist in den Einstellungen eingetragen. Eigene km-Angaben werden nicht überschrieben
 - **Fahrtenbuch**: Fahrten bestätigen, bearbeiten und nachtragen. Erst bestätigte Fahrten zählen als Ausgabe
 - **Finanzen**: Jahresübersicht nach Monaten und Kategorien, wiederkehrende Ausgaben (z. B. Versicherungen) und ein CSV-Export für den Steuerberater. Ausgaben werden nach den Kategorien der EÜR gebucht. An jede Ausgabe kannst du die Rechnung als PDF oder Foto anhängen
 - **Rechnungen**: Übersicht über Aufträge, die noch nicht abgerechnet sind. Daraus erstellst du die Rechnung, lädst sie als PDF herunter und markierst sie als bezahlt
@@ -96,6 +97,8 @@ Dann liegen die Daten nur auf dem jeweiligen Gerät. Lade regelmäßig unter **E
 
 ShiftLedger hat keinen eigenen Server. Deine Daten gehen nur an dein eigenes OneDrive, wenn du es verbindest. Die App lädt keine Inhalte von Drittanbietern, auch keine Schriftarten oder Tracker.
 
+Ausnahme: Für die automatische Strecke sendet die App deine Startadresse aus den Einstellungen und die eingegebene PLZ oder den Ort an [OpenStreetMap Nominatim](https://nominatim.org) (Ortssuche) und an den Routenplaner [OSRM](https://project-osrm.org). Das passiert nur, wenn du im Auftrag eine PLZ oder einen Ort eintippst. Ohne Startadresse wird nichts gesendet.
+
 ## Updates
 
 Neue Versionen kommen automatisch. Wenn du nach einem Update noch die alte Ansicht siehst, schließ die App einmal komplett und öffne sie wieder.
@@ -106,4 +109,4 @@ Die Steuerrücklage ist eine grobe Schätzung mit einem festen Prozentsatz und e
 
 ## Lizenzen
 
-ShiftLedger verwendet [jsPDF](https://github.com/parallax/jsPDF) (MIT-Lizenz) und die Schrift [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License 1.1).
+ShiftLedger verwendet [jsPDF](https://github.com/parallax/jsPDF) (MIT-Lizenz) und die Schrift [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License 1.1). Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL).

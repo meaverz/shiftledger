@@ -153,7 +153,7 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 <form id="jf" class="grid" autocomplete="off">
 <div class="grid g2">
 <label>Auftraggeber<input id="jClient" list="clients" placeholder="z. B. DRK Kreisverband"></label>
-<label>Ort / Adresse Wache<input id="jAddr" placeholder="Straße, PLZ Ort"></label>
+<label>PLZ, Ort oder Adresse der Wache<input id="jAddr" placeholder="z. B. 12345 oder Musterstadt"></label>
 </div>
 <datalist id="clients"></datalist>
 <div>
@@ -169,6 +169,7 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 <label><span id="jRateL">Stundensatz €</span><input id="jRate" type="number" step="0.5" min="0" inputmode="decimal"></label>
 <label>Strecke einfach km<input id="jKm" type="number" step="1" min="0" inputmode="decimal"></label>
 </div>
+<p class="note" id="kmInfo" hidden aria-live="polite" style="margin:-4px 0 0"></p>
 <div class="grid g2">
 <label class="chk"><input type="checkbox" id="jRt" checked>Hin- und Rückfahrt</label>
 <label class="chk"><input type="checkbox" id="jPer" checked>Eine Fahrt je Schicht</label>
@@ -383,7 +384,7 @@ let dirtyStart=false;
 $('#jStart').onchange=()=>{dirtyStart=true;buildDates()};
 $('#jCount').addEventListener('input',buildDates);
 $('#jf').addEventListener('input',calc);
-$('#jClient').addEventListener('change',()=>{const j=all('job').filter(j=>j.client===$('#jClient').value).sort((a,b)=>b.created.localeCompare(a.created))[0];if(j){$('#jAddr').value=j.addr||'';$('#jKm').value=j.km;$('#jReimb').value=j.reimb||0;setPay(j.pay||'h');$('#jRate').value=j.rate??'';calc()}});
+$('#jClient').addEventListener('change',()=>{const j=all('job').filter(j=>j.client===$('#jClient').value).sort((a,b)=>b.created.localeCompare(a.created))[0];if(j){$('#jAddr').value=j.addr||'';$('#jKm').value=j.km;$('#jKm').dataset.auto='0';$('#jReimb').value=j.reimb||0;setPay(j.pay||'h');$('#jRate').value=j.rate??'';calc()}});
 
 function compute(){
  const s=S(),T=jType||0,n=T?Math.max(0,Math.round(val('#jCount'))):0,rate=$('#jRate').value===''?(T&&jPay==='h'?+s['rate'+T]||0:0):val('#jRate'),km=val('#jKm'),rt=$('#jRt').checked,per=$('#jPer').checked;
@@ -435,7 +436,7 @@ $('#simKeep').onclick=()=>{const r=compute();sims.push({label:`${$('#jClient').v
 function renderSims(){const el=$('#simList');el.style.display=sim&&sims.length?'flex':'none';const best=Math.max(...sims.map(s=>s.r.eff));
  el.innerHTML=`<h3>Vergleich</h3><table><thead><tr><th>Variante</th><th class="n">Gewinn</th><th class="n">€/h eff.</th><th></th></tr></thead><tbody>${sims.map((s,i)=>`<tr><td>${s.r.eff===best?'<b>':''}${esc(s.label)}${s.r.eff===best?'</b>':''}</td><td class="n">${eur(s.r.profit)}</td><td class="n">${eur(s.r.eff)}</td><td><button class="sm" data-rs="${i}" aria-label="Entfernen">✕</button></td></tr>`).join('')}</tbody></table>`}
 $('#simList').onclick=e=>{const b=e.target.closest('[data-rs]');if(b){sims.splice(+b.dataset.rs,1);renderSims()}};
-function resetJob(){$('#jf').reset();jType=0;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed','false'));setPay('h');$('#dates').innerHTML='';calc()}
+function resetJob(){$('#jf').reset();kmSeq++;$('#jKm').dataset.auto='1';kmInfo('');jType=0;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed','false'));setPay('h');$('#dates').innerHTML='';calc()}
 $('#jReset').onclick=resetJob;
 
 /* ---------- Ableitungen ---------- */
@@ -837,6 +838,39 @@ async function attView(att){if(!att)return;let b=await idb.get(att.id).catch(()=
  $('#attB').innerHTML=String(att.type||b.type).startsWith('image/')?`<img src="${attUrl}" alt="Beleg">`:`<iframe src="${attUrl}" title="Beleg"></iframe>`;
  $('#attT').textContent=att.name;$('#attDl').onclick=()=>save(att.name,b);$('#attD').showModal()}
 $('#attX').onclick=()=>$('#attD').close();
+
+/* ---------- Strecke automatisch (OpenStreetMap) ----------
+   Ortssuche: Nominatim, Fahrstrecke: OSRM. Worst Case = am weitesten entfernter Punkt des PLZ-/Ortsgebiets. */
+const GEO='shiftledger.geo';let geoC={};try{geoC=JSON.parse(localStorage.getItem(GEO)||'{}')}catch{}
+const geoSave=()=>{try{const k=Object.keys(geoC);if(k.length>200)for(const x of k.slice(0,k.length-200))delete geoC[x];localStorage.setItem(GEO,JSON.stringify(geoC))}catch{}};
+async function geocode(q,area){q=q.trim();const key=(area?'a:':'p:')+q.toLowerCase();if(geoC[key])return geoC[key];
+ const prm=/^\d{5}$/.test(q)?{postalcode:q,countrycodes:'de'}:{q,countrycodes:'de,at,ch'};
+ const r=await fetch('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({...prm,format:'jsonv2',limit:'1',...(area?{polygon_geojson:'1',polygon_threshold:'0.002'}:{})}),{headers:{'Accept-Language':'de'}});
+ if(!r.ok)throw new Error('Ortssuche '+r.status);const j=(await r.json())[0];if(!j)return null;
+ const pts=[[+j.lon,+j.lat]];
+ if(area){const g=j.geojson||{},rings=g.type==='Polygon'?[g.coordinates[0]]:g.type==='MultiPolygon'?g.coordinates.map(p=>p[0]):[],ring=rings.flat();
+  if(ring.length){const st=Math.max(1,Math.ceil(ring.length/40));for(let i=0;i<ring.length;i+=st)pts.push(ring[i])}
+  else if(j.boundingbox){const [a,b,c,d]=j.boundingbox.map(Number);if(b-a>0.005||d-c>0.005)for(const la of [a,(a+b)/2,b])for(const lo of [c,(c+d)/2,d])if(!(la===(a+b)/2&&lo===(c+d)/2))pts.push([lo,la])}}
+ const v={name:j.display_name,pts};geoC[key]=v;geoSave();return v}
+let kmSeq=0,kmTimer;
+const kmInfo=(t,html)=>{const el=$('#kmInfo');el.hidden=!t&&!html;if(html)el.innerHTML=html;else el.textContent=t||''};
+async function autoKm(){const q=$('#jAddr').value.trim(),km=$('#jKm'),seq=++kmSeq;
+ if(q.length<3||!(/\d{5}/.test(q)||/[a-zäöüß]{3}/i.test(q)))return kmInfo('');
+ if(km.value!==''&&km.dataset.auto!=='1')return kmInfo('');
+ const home=S().home.trim();if(!home)return kmInfo('Für die automatische Strecke bitte unter Einstellungen die Startadresse eintragen.');
+ kmInfo('Strecke wird berechnet …');
+ try{const [h,t]=await Promise.all([geocode(home,false),geocode(q,true)]);if(seq!==kmSeq)return;
+  if(!h)return kmInfo('Die Startadresse aus den Einstellungen wurde nicht gefunden.');
+  if(!t)return kmInfo(`„${q}“ wurde nicht gefunden – bitte km selbst eintragen.`);
+  const c=[h.pts[0],...t.pts].map(p=>(+p[0]).toFixed(5)+','+(+p[1]).toFixed(5)).join(';');
+  const r=await fetch(`https://router.project-osrm.org/table/v1/driving/${c}?sources=0&annotations=distance`);if(!r.ok)throw new Error('Routing '+r.status);
+  const d=((await r.json()).distances||[[]])[0].slice(1).filter(x=>x!=null);if(seq!==kmSeq)return;if(!d.length)throw new Error('keine Route');
+  const worst=Math.ceil(Math.max(...d)/1000),mid=Math.round(d[0]/1000);
+  if(km.value===''||km.dataset.auto==='1'){km.value=worst;km.dataset.auto='1';calc()}
+  kmInfo('',`Strecke automatisch: <b>bis zu ${worst} km</b> einfach (ungünstigster Punkt von ${esc(t.name.split(',').slice(0,2).join(','))})${t.pts.length>1?`, ca. ${mid} km zur Mitte`:''}. <span class="note">Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende</span>`)}
+ catch(e){if(seq===kmSeq)kmInfo('Strecke konnte nicht berechnet werden'+(navigator.onLine?'':' (offline)')+' – bitte km selbst eintragen.')}}
+$('#jAddr').addEventListener('input',()=>{clearTimeout(kmTimer);kmTimer=setTimeout(autoKm,900)});
+$('#jKm').addEventListener('input',()=>{$('#jKm').dataset.auto='0'});
 odStatus();fixNumbers();if(!odGet())attFlush(null).catch(()=>{});odRedirect().then(()=>odSync());
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
