@@ -233,7 +233,10 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 </section>
 
 <section data-v="rechnungen">
-<div class="row" style="justify-content:space-between;margin-bottom:18px"><h2 style="margin:0">Rechnungen</h2><button class="pri" id="iNew">Neue Rechnung</button></div>
+<h2>Rechnungen</h2>
+<h3 style="margin-top:0">Aufträge ohne Rechnung</h3>
+<table class="stack" id="openJobT"><thead><tr><th>Auftraggeber</th><th>Zeitraum</th><th>Schichten</th><th class="n">Betrag</th><th>Stand</th><th></th></tr></thead><tbody></tbody></table>
+<h3>Erstellte Rechnungen</h3>
 <p class="note" id="pdfNote"></p>
 <div class="scroll"><table class="stack" id="invT"><thead><tr><th>Nr.</th><th>Datum</th><th>Empfänger</th><th class="n">Betrag</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
 </section>
@@ -544,11 +547,15 @@ function invFromJob(j){const s=S(),last=j.dates[j.dates.length-1];
  const its=[pm==='h'?{desc:dd,qty:j.count*j.type,unit:'Std.',price:j.rate}:pm==='s'?{desc:dd,qty:j.count,unit:'Schicht',price:j.rate}:{desc:`${j.count} × ${dd}, Festpreis`,qty:1,unit:'pauschal',price:j.rate}];
  if(j.reimb)its.push({desc:'Fahrtkostenerstattung',qty:j.km*(j.rt?2:1)*(j.per?j.count:1),unit:'km',price:j.reimb});
  invDlg({kind:'inv',id:nid(),jobId:j.id,no:newNo(),date:today(),period:de(j.dates[0])+(j.dates.length>1?' – '+de(last):''),client:j.client,addr:j.addr,items:its,note:'',paid:false})}
-$('#iNew').onclick=()=>invDlg({kind:'inv',id:nid(),no:newNo(),date:today(),period:'',client:'',addr:'',items:[],note:'',paid:false});
 function renderInv(){
+ const t=today(),oj=all('job').filter(j=>!invOf(j.id)).sort((a,b)=>a.dates[a.dates.length-1].localeCompare(b.dates[b.dates.length-1]));
+ $('#openJobT tbody').innerHTML=oj.length?oj.map(j=>{const last=j.dates[j.dates.length-1],done=last<=t;
+  return `<tr><td><b>${esc(j.client)}</b></td><td>${de(j.dates[0])}${j.dates.length>1?' – '+de(last):''}</td><td>${j.count} × ${j.type} h</td><td class="n">${eur(j.total)}</td><td>${done?'<span class="tag plan">abrechenbar</span>':'<span class="tag">läuft noch</span>'}</td><td><div class="acts"><button class="sm${done?' pri':''}" data-mkinv="${esc(j.id)}">Rechnung erstellen</button></div></td></tr>`}).join('')
+  :`<tr><td colspan="6" class="empty">Alle Aufträge sind abgerechnet.</td></tr>`;
  const is=all('inv').sort((a,b)=>b.date.localeCompare(a.date)||b.no.localeCompare(a.no));
- $('#invT tbody').innerHTML=is.length?is.map(i=>`<tr><td><b>${esc(i.no)}</b></td><td>${de(i.date)}</td><td>${esc(i.client)}</td><td class="n">${eur(invTotal(i))}</td><td>${i.paid?`<span class="tag ok">bezahlt ${de(i.paidDate)}</span>`:'<span class="tag plan">offen</span>'}</td><td><div class="acts"><button class="sm pri" data-pdf="${esc(i.id)}">PDF</button>${i.paid?`<button class="sm" data-unpaid="${esc(i.id)}">Offen</button>`:`<button class="sm" data-paid="${esc(i.id)}">Bezahlt</button>`}<button class="sm" data-einv="${esc(i.id)}">Bearbeiten</button><button class="sm" data-dinv="${esc(i.id)}">Löschen</button></div></td></tr>`).join(''):`<tr><td colspan="6" class="empty">Noch keine Rechnungen. Erstelle eine aus einem Auftrag oder über „Neue Rechnung“.</td></tr>`;
+ $('#invT tbody').innerHTML=is.length?is.map(i=>`<tr><td><b>${esc(i.no)}</b></td><td>${de(i.date)}</td><td>${esc(i.client)}</td><td class="n">${eur(invTotal(i))}</td><td>${i.paid?`<span class="tag ok">bezahlt ${de(i.paidDate)}</span>`:'<span class="tag plan">offen</span>'}</td><td><div class="acts"><button class="sm pri" data-pdf="${esc(i.id)}">PDF</button>${i.paid?`<button class="sm" data-unpaid="${esc(i.id)}">Offen</button>`:`<button class="sm" data-paid="${esc(i.id)}">Bezahlt</button>`}<button class="sm" data-einv="${esc(i.id)}">Bearbeiten</button><button class="sm" data-dinv="${esc(i.id)}">Löschen</button></div></td></tr>`).join(''):`<tr><td colspan="6" class="empty">Noch keine Rechnungen. Erstelle oben eine aus einem Auftrag.</td></tr>`;
 }
+$('#openJobT').onclick=e=>{const b=e.target.closest('[data-mkinv]');if(b)invFromJob(items.get(b.dataset.mkinv))};
 $('#invT').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.pdf)pdf(items.get(d.pdf));if(d.paid)put({...items.get(d.paid),paid:true,paidDate:today()});if(d.unpaid)put({...items.get(d.unpaid),paid:false,paidDate:''});
  if(d.einv)invDlg(items.get(d.einv));if(d.dinv)drop([d.dinv],'Rechnung gelöscht')};

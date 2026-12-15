@@ -14,7 +14,7 @@ Die App läuft im Browser, auch offline, und lässt sich auf Handy und PC wie ei
   - *Simulation*: Durchrechnen, ob sich ein Auftrag lohnt. Es wird nichts gespeichert, die Seite ist dabei rot eingefärbt
 - **Fahrtenbuch**: Fahrten bestätigen, bearbeiten und nachtragen. Erst bestätigte Fahrten zählen als Ausgabe
 - **Finanzen**: Jahresübersicht nach Monaten und Kategorien, wiederkehrende Ausgaben (z. B. Versicherungen) und ein CSV-Export für den Steuerberater. Ausgaben werden nach den Kategorien der EÜR gebucht
-- **Rechnungen**: aus einem Auftrag erzeugen, als PDF herunterladen und als bezahlt markieren
+- **Rechnungen**: Übersicht über Aufträge, die noch nicht abgerechnet sind. Daraus erstellst du die Rechnung, lädst sie als PDF herunter und markierst sie als bezahlt
 - **Steuerrücklage nach EÜR**: Ein Verlust vom Jahresanfang wird zuerst mit späteren Gewinnen verrechnet. Erst danach wird eine Rücklage fällig
 
 ## Installieren
