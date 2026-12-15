@@ -273,13 +273,20 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 <label>Stundensatz 8-h-Schicht €<input name="rate8" type="number" step="0.5"></label>
 <label>Stundensatz 12-h-Schicht €<input name="rate12" type="number" step="0.5"></label>
 <label>Stundensatz 24-h-Schicht €<input name="rate24" type="number" step="0.5"></label>
-<label>Fahrtkosten €/km<input name="kmRate" type="number" step="0.01"></label>
 <label>Ø Geschwindigkeit km/h<input name="speed" type="number" step="1"></label>
 <label>Steuerrücklage %<input name="reserve" type="number" step="1"></label>
 <label>Lohnt sich ab €/h (effektiv)<input name="target" type="number" step="0.5"></label>
 </div>
+</div>
+<h3>Fahrtkosten</h3>
+<div class="grid g2">
+<label>Steuerlich absetzbarer Betrag pro km (€)<input name="kmRate" type="number" step="0.01" min="0" inputmode="decimal"></label>
+</div>
+<p class="note">Gilt für jeden gefahrenen Kilometer (Hin- und Rückweg) und wird für die Auftragsberechnung, das Fahrtenbuch und die Finanzen verwendet. Bei Fahrten mit dem Privatauto zu Auftraggebern üblich: 0,30 €/km.</p>
+<div>
 <label class="chk"><input type="checkbox" name="vma">Verpflegungsmehraufwand als Hinweis zeigen (14 € / 28 €)</label>
-<p class="note">Änderungen werden sofort gespeichert. Fahrtkosten im Fahrtenbuch werden immer mit dem aktuellen €/km-Satz bewertet.</p>
+</div>
+<p class="note">Änderungen werden sofort gespeichert. Fahrten im Fahrtenbuch werden immer mit dem aktuellen Betrag pro km bewertet.</p>
 </form>
 <h3>OneDrive-Synchronisierung</h3>
 <p id="odInfo"></p>
