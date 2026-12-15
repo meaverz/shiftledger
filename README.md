@@ -1,69 +1,106 @@
 # ShiftLedger
 
-Büro-App für Freiberufler im Rettungsdienst. Sie läuft komplett im Browser, auch offline, und lässt sich auf Handy und PC wie eine App installieren.
+Die Büro-App für Freiberufler im Rettungsdienst: Aufträge durchrechnen, Fahrtenbuch führen, Einnahmen und Ausgaben im Blick behalten und Rechnungen als PDF schreiben.
+
+**Zur App: <https://meaverz.github.io/shiftledger/>**
+
+Die App läuft im Browser, auch offline, und lässt sich auf Handy und PC wie eine normale App installieren. Ein Konto brauchst du nicht.
 
 ## Funktionen
 
-- **Start**: Jahresüberblick, noch nicht bestätigte Fahrten, anstehende Aufträge, offene Rechnungen
-- **Auftrag**: Rechner für 8-, 12- und 24-h-Schichten mit Fahrtkosten, Steuerrücklage und effektivem Stundenlohn
-  - *Auftrag anlegen*: Fahrten landen als „geplant“ im Fahrtenbuch
-  - *Simulation*: nichts wird gespeichert, die Seite ist dabei rot eingefärbt
-- **Fahrtenbuch**: Fahrten bestätigen, bearbeiten, nachtragen. Nur bestätigte Fahrten zählen als Ausgabe
-- **Finanzen**: Jahresübersicht nach Monaten und Kategorien, wiederkehrende Ausgaben, CSV-Export, Steuerrücklage nach EÜR-Logik (Verluste vom Jahresanfang werden zuerst ausgeglichen)
-- **Rechnungen**: aus Aufträgen erzeugen, als PDF herunterladen, als bezahlt markieren
-- **Einstellungen**: Absenderdaten, Stundensätze, km-Satz, Steuerhinweis, OneDrive-Synchronisierung, Backup/Wiederherstellung
+- **Start**: Überblick über das laufende Jahr, Fahrten, die noch bestätigt werden müssen, anstehende Aufträge und offene Rechnungen
+- **Auftrag**: Rechner für 8-, 12- und 24-Stunden-Schichten. Er zeigt sofort Honorar, Fahrtkosten, Gewinn, Steuerrücklage und deinen Stundenlohn inklusive Fahrzeit
+  - *Auftrag anlegen*: Die Fahrten landen als „geplant“ im Fahrtenbuch
+  - *Simulation*: Durchrechnen, ob sich ein Auftrag lohnt. Es wird nichts gespeichert, die Seite ist dabei rot eingefärbt
+- **Fahrtenbuch**: Fahrten bestätigen, bearbeiten und nachtragen. Erst bestätigte Fahrten zählen als Ausgabe
+- **Finanzen**: Jahresübersicht nach Monaten und Kategorien, wiederkehrende Ausgaben (z. B. Versicherungen) und ein CSV-Export für den Steuerberater
+- **Rechnungen**: aus einem Auftrag erzeugen, als PDF herunterladen und als bezahlt markieren
+- **Steuerrücklage nach EÜR**: Ein Verlust vom Jahresanfang wird zuerst mit späteren Gewinnen verrechnet. Erst danach wird eine Rücklage fällig
 
-## Wo liegen die Daten?
+## Installieren
 
-Immer im Browser des jeweiligen Geräts (`localStorage`). Die App funktioniert dadurch auch offline.
+### iPhone und iPad
 
-Optional werden sie zusätzlich in **deinem OneDrive** gespeichert und zwischen Handy und PC abgeglichen
-(*Einstellungen → OneDrive-Synchronisierung*). Die App sieht dabei nur ihren eigenen Ordner
-`OneDrive/Apps/ShiftLedger/` und keine anderen Dateien.
+1. Öffne <https://meaverz.github.io/shiftledger/> in **Safari**.
+2. Tippe unten auf das **Teilen-Symbol** (Quadrat mit Pfeil nach oben).
+3. Wähle **„Zum Home-Bildschirm“**. Eventuell musst du dafür in der Liste etwas nach unten scrollen.
+4. Tippe auf **„Hinzufügen“**.
 
-- Gespeichert wird automatisch wenige Sekunden nach jeder Änderung, abgeglichen beim Öffnen der App und alle zwei Minuten.
-- Offline gemachte Änderungen werden beim nächsten Abgleich übertragen.
-- Wurde derselbe Eintrag auf zwei Geräten geändert, gewinnt die zuletzt gemachte Änderung. Verschiedene Einträge werden zusammengeführt.
-- Ohne OneDrive: regelmäßig *Einstellungen → Backup herunterladen*.
+ShiftLedger erscheint jetzt als App-Symbol auf dem Home-Bildschirm und öffnet sich ohne Browserleiste.
 
-## OneDrive einrichten (einmalig)
+> Ab iOS 16.4 geht das auch in Chrome oder Edge über deren Teilen-Menü. Mit Safari klappt es am zuverlässigsten.
 
-Microsoft erlaubt Web-Apps den Zugriff auf OneDrive nur über eine eigene App-Registrierung. Sie ist kostenlos.
+### Android
 
-1. <https://portal.azure.com> öffnen und mit deinem Microsoft-Konto (dem OneDrive-Konto) anmelden.
-   Je nach Konto verlangt Microsoft dabei, ein kostenloses Azure-Konto anzulegen.
-2. Nach **App-Registrierungen** suchen → **Neue Registrierung**.
-3. Ausfüllen:
-   - **Name**: `ShiftLedger` (so heißt später auch der Ordner in OneDrive)
-   - **Unterstützte Kontotypen**: *Konten in einem beliebigen Organisationsverzeichnis und persönliche Microsoft-Konten*
-   - **Umleitungs-URI**: Plattform **Single-Page-Webanwendung (SPA)**, Adresse `https://meaverz.github.io/shiftledger/`
-     (genau so, mit `/` am Ende)
-4. **Registrieren**. Auf der Übersichtsseite die **Anwendungs-ID (Client-ID)** kopieren.
-5. Die Client-ID in `index.html` bei `const OD_CLIENT_DEFAULT` eintragen (ist bereits erledigt) (oder zum Testen in der App unter
-   *Einstellungen → Client-ID*). Die Client-ID ist kein Geheimnis und darf öffentlich im Code stehen.
-6. In der App auf jedem Gerät einmal **Mit OneDrive verbinden** tippen und anmelden.
+**Chrome**
+1. Öffne <https://meaverz.github.io/shiftledger/> in Chrome.
+2. Tippe oben rechts auf **⋮**.
+3. Wähle **„App installieren“**, auf manchen Geräten heißt es **„Zum Startbildschirm hinzufügen“**.
+4. Bestätige mit **„Installieren“**.
 
-Microsoft hält die Anmeldung für Web-Apps etwa 24 Stunden. Danach meldet die App dich beim Öffnen automatisch neu an
-(kurzer Sprung zur Microsoft-Seite, meist ohne Passwort). Klappt das nicht, steht oben „OneDrive: Anmeldung nötig“.
+**Samsung Internet**
+1. Öffne die Adresse und tippe unten auf **☰**.
+2. Wähle **„Seite hinzufügen zu“ → „Startbildschirm“**.
 
-## Auf GitHub Pages veröffentlichen
+Die App erscheint danach im App-Menü und auf dem Startbildschirm.
 
-1. Auf GitHub ein neues Repository anlegen, z. B. `shiftledger`. Es kann öffentlich sein: im Repository liegt nur die App, keine deiner Daten.
-2. Alle Dateien aus diesem Ordner hochladen (*Add file → Upload files*, oder per `git push`).
-3. Im Repository: *Settings → Pages → Build and deployment → Source: Deploy from a branch*, Branch `main`, Ordner `/ (root)`, *Save*.
-4. Nach ein bis zwei Minuten läuft die App unter `https://<dein-name>.github.io/shiftledger/`.
+### PC und Mac
 
-## Als App installieren
+**Chrome oder Edge (Windows, Mac, Linux)**
+1. Öffne <https://meaverz.github.io/shiftledger/>.
+2. Klicke rechts in der Adressleiste auf das **Installieren-Symbol** (Bildschirm mit Pfeil).
+   Alternativ geht es auch über das Menü: in Chrome mit **⋮ → „Streamen, speichern und teilen“ → „Seite als App installieren“**, in Edge mit **… → „Apps“ → „Diese Website als App installieren“**.
+3. Bestätige mit **„Installieren“**.
 
-- **Android (Chrome)**: Menü ⋮ → *App installieren* bzw. *Zum Startbildschirm hinzufügen*
-- **iPhone (Safari)**: Teilen-Symbol → *Zum Home-Bildschirm*
-- **PC (Chrome/Edge)**: Installieren-Symbol rechts in der Adressleiste
+ShiftLedger öffnet sich danach in einem eigenen Fenster und lässt sich an Taskleiste, Startmenü oder Dock anheften.
+
+**Safari auf dem Mac (ab macOS Sonoma)**
+- Wähle in der Menüleiste **Ablage → „Zum Dock hinzufügen“**.
+
+> Firefox kann Web-Apps nicht installieren. Dort kannst du ShiftLedger trotzdem ganz normal als Lesezeichen nutzen.
+
+## Erste Schritte
+
+1. Öffne **Menü → Einstellungen** und trag deine Daten für Rechnungen ein: Name, Adresse, Steuernummer und Bankverbindung.
+2. Wähle den passenden **Steuerhinweis** für deine Rechnungen, z. B. Kleinunternehmer nach § 19 UStG. Den Text kannst du anpassen.
+3. Leg deine **Stundensätze** je Schichtart, den **Kilometersatz** und deine **Steuerrücklage in %** fest.
+4. Optional, aber empfohlen: **Mit OneDrive verbinden** (siehe unten).
+
+## Deine Daten
+
+Deine Daten werden immer direkt auf deinem Gerät gespeichert. Deshalb funktioniert die App auch ohne Internet.
+
+### Mit OneDrive auf allen Geräten
+
+Unter **Einstellungen → OneDrive-Synchronisierung → „Mit OneDrive verbinden“** meldest du dich mit deinem Microsoft-Konto an. Das machst du **auf jedem Gerät einmal**. Danach haben Handy und PC denselben Stand.
+
+- Microsoft fragt beim ersten Verbinden, ob ShiftLedger auf **seinen eigenen App-Ordner** zugreifen darf. Auf deine anderen Dateien hat die App keinen Zugriff.
+- Deine Daten liegen dann in deinem OneDrive unter **Apps → ShiftLedger → shiftledger.json**.
+- Gespeichert wird automatisch ein paar Sekunden nach jeder Änderung. Abgeglichen wird beim Öffnen der App und alle zwei Minuten.
+- Offline gemachte Änderungen werden übertragen, sobald du wieder Internet hast.
+- Wurde derselbe Eintrag auf zwei Geräten geändert, gilt die zuletzt gemachte Änderung. Verschiedene Einträge werden zusammengeführt.
+- Microsoft hält die Anmeldung etwa 24 Stunden. Danach springt die App beim Öffnen kurz zur Microsoft-Seite und wieder zurück, meist ohne Passwort. Klappt das nicht, steht oben **„OneDrive: Anmeldung nötig“**.
+
+Oben rechts siehst du jederzeit den Stand, z. B. **„OneDrive ✓ 14:32“**.
+
+### Ohne OneDrive
+
+Dann liegen die Daten nur auf dem jeweiligen Gerät. Lade regelmäßig unter **Einstellungen → Datensicherung → „Backup herunterladen“** eine Sicherung herunter. Damit kannst du deine Daten auch auf ein anderes Gerät übertragen („Backup einspielen“).
+
+> **Achtung:** Wenn du die App deinstallierst oder die Browserdaten löschst, sind die Daten auf diesem Gerät weg. Mit OneDrive kommen sie beim nächsten Verbinden zurück. Ohne OneDrive brauchst du ein Backup.
+
+### Datenschutz
+
+ShiftLedger hat keinen eigenen Server. Deine Daten gehen nur an dein eigenes OneDrive, wenn du es verbindest. Die App lädt keine Inhalte von Drittanbietern, auch keine Schriftarten oder Tracker.
 
 ## Updates
 
-Nach dem Ändern von Dateien in `sw.js` die Zeile `const VERSION = 'shiftledger-v1'` hochzählen (`v2`, `v3` …), damit installierte Apps die neue Version laden.
+Neue Versionen kommen automatisch. Wenn du nach einem Update noch die alte Ansicht siehst, schließ die App einmal komplett und öffne sie wieder.
+
+## Hinweis
+
+Die Steuerrücklage ist eine grobe Schätzung mit einem festen Prozentsatz und ersetzt keine Steuerberatung. Welcher Steuerhinweis für deine Rechnungen richtig ist, klärst du am besten mit deinem Steuerberater.
 
 ## Lizenzen
 
-- jsPDF (MIT) – `vendor/jspdf-LICENSE`
-- Schrift Archivo (SIL Open Font License 1.1) – `fonts/OFL.txt`
+ShiftLedger verwendet [jsPDF](https://github.com/parallax/jsPDF) (MIT-Lizenz) und die Schrift [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License 1.1).
