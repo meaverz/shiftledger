@@ -47,7 +47,8 @@ h2{padding-top:.08em}
 section[data-v]{display:none}section[data-v].on{display:block}
 label{display:block;font-size:14px;font-weight:600;color:var(--mute)}
 input,select,textarea{display:block;width:100%;margin-top:4px;font:16px Archivo,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:4px;padding:10px;min-height:44px}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:1px}
 input[type=checkbox]{display:inline-block;width:20px;min-height:20px;height:20px;margin:0 8px 0 0;vertical-align:middle;accent-color:var(--red)}
 .chk{display:flex;align-items:center;color:var(--ink);font-weight:500;min-height:44px}
 button{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:4px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
@@ -475,7 +476,7 @@ function renderHome(){
  $('#hInv').innerHTML=is.length?is.map(i=>`<div class="li"><div><b>${esc(i.no)}</b> · ${esc(i.client)}<div class="note">vom ${de(i.date)}</div></div><b>${eur(invTotal(i))}</b></div>`).join(''):'<p class="empty">Keine offenen Rechnungen.</p>';
 }
 $('section[data-v=start]').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.conf)put({...items.get(b.dataset.conf),status:'bestaetigt'});
+ if(b.dataset.conf)confirmTrip(b.dataset.conf);
  if('confall' in b.dataset)$('#tConfAll').click()});
 
 function renderJobs(){
@@ -496,17 +497,18 @@ function renderTrips(){
  const km=a=>a.reduce((x,t)=>x+(+t.km||0),0);
  $('#tKpi').innerHTML=`<div><b>${num(km(conf))} km</b><span>bestätigt ${y}</span></div><div><b>${eur(km(conf)*s.kmRate)}</b><span>Fahrtkosten in den Finanzen</span></div><div><b class="neg">${plan.length}</b><span>geplante Fahrten</span></div><div><b>${num(km(plan))} km</b><span>noch zu bestätigen</span></div>`;
  const list=ts.filter(t=>!f||(f==='geplant'?t.status!=='bestaetigt':t.status==='bestaetigt'));
- $('#tripT tbody').innerHTML=list.length?list.map(t=>{const ok=t.status==='bestaetigt';return `<tr><td>${de(t.date)}</td><td>${esc(t.from||'–')} → ${esc(t.to)}</td><td>${esc(t.purpose)}</td><td class="n">${num(t.km,1)}</td><td class="n">${eur(t.km*s.kmRate)}</td><td><span class="tag ${ok?'ok':'plan'}">${ok?'bestätigt':'geplant'}</span></td><td><div class="acts">${ok?`<button class="sm" data-unconf="${esc(t.id)}">Zurück auf geplant</button>`:`<button class="sm pri" data-conf="${esc(t.id)}">Bestätigen</button>`}<button class="sm" data-etrip="${esc(t.id)}">Bearbeiten</button><button class="sm" data-dtrip="${esc(t.id)}">Löschen</button></div></td></tr>`}).join(''):`<tr><td colspan="7" class="empty">Keine Fahrten in ${esc(y)}.</td></tr>`;
+ $('#tripT tbody').innerHTML=list.length?list.map(t=>{const ok=t.status==='bestaetigt';return `<tr><td>${de(t.date)}</td><td>${esc(t.from||'–')} → ${esc(t.to)}</td><td>${esc(t.purpose)}</td><td class="n">${num(t.km,1)}</td><td class="n">${eur(t.km*s.kmRate)}</td><td><span class="tag ${ok?'ok':'plan'}">${ok?'bestätigt':'geplant'}</span></td><td><div class="acts">${ok?`<button class="sm" data-unconf="${esc(t.id)}">Zurück auf geplant</button>`:(t.date>today()?`<button class="sm" disabled title="Bestätigen erst ab dem Tag der Fahrt">ab ${de(t.date).slice(0,6)}</button>`:`<button class="sm pri" data-conf="${esc(t.id)}">Bestätigen</button>`)}<button class="sm" data-etrip="${esc(t.id)}">Bearbeiten</button><button class="sm" data-dtrip="${esc(t.id)}">Löschen</button></div></td></tr>`}).join(''):`<tr><td colspan="7" class="empty">Keine Fahrten in ${esc(y)}.</td></tr>`;
 }
 $('#tYear').onchange=renderTrips;$('#tFilter').onchange=renderTrips;
 $('#tripT').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.conf)put({...items.get(d.conf),status:'bestaetigt'});
+ if(d.conf)confirmTrip(d.conf);
  if(d.unconf)put({...items.get(d.unconf),status:'geplant'});
  if(d.etrip)tripDlg(items.get(d.etrip));
  if(d.dtrip)drop([d.dtrip],'Fahrt gelöscht')};
 $('#tConfAll').onclick=()=>{const ts=all('trip').filter(t=>t.status!=='bestaetigt'&&t.date<=today());if(!ts.length){toast('Keine vergangenen geplanten Fahrten');return}const old=ts.map(t=>({...t}));put(...ts.map(t=>({...t,status:'bestaetigt'})));toast(`${ts.length} Fahrten bestätigt`,()=>put(...old))};
 const TRIPF=[{k:'date',l:'Datum',t:'date',r:1},{k:'km',l:'Gefahrene km (gesamt)',t:'number',r:1},{k:'from',l:'Start'},{k:'to',l:'Ziel',r:1},{k:'purpose',l:'Zweck'},{k:'status',l:'Status',t:'select',o:[['geplant','geplant'],['bestaetigt','bestätigt']]}];
-const tripDlg=t=>form(t?'Fahrt bearbeiten':'Fahrt eintragen',TRIPF,t||{kind:'trip',id:nid(),date:today(),from:S().home,status:'bestaetigt',km:''},o=>put(o));
+function confirmTrip(id){const t=items.get(id);if(!t)return;if(t.date>today()){toast(`Diese Fahrt kann erst ab dem ${de(t.date)} bestätigt werden`);return}put({...t,status:'bestaetigt'})}
+const tripDlg=t=>form(t?'Fahrt bearbeiten':'Fahrt eintragen',TRIPF,t||{kind:'trip',id:nid(),date:today(),from:S().home,status:'bestaetigt',km:''},o=>{if(o.status==='bestaetigt'&&o.date>today()){o.status='geplant';toast(`Fahrt am ${de(o.date)} liegt in der Zukunft – als geplant gespeichert`)}put(o)});
 $('#tAdd').onclick=()=>tripDlg();
 
 function renderFin(){
