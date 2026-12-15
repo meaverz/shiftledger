@@ -78,8 +78,17 @@ dl.sum dd{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 dl.sum .tot{font-weight:800;border-bottom:2px solid var(--ink)}
 .note{font-size:13px;color:var(--mute)}
 #dates{display:grid;gap:8px;margin-top:6px}
+.pkw{position:relative;display:block}.pkw>.pkb{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
+#pkD{width:min(360px,94vw);padding:18px}.pkh{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.pkh b{font-size:18px}.pkh button{min-width:44px;font-size:20px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;margin-bottom:12px}.cal .wd{font-size:12px;font-weight:700;color:var(--mute);padding:4px 0}
+.cal button{min-height:0;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none;font-weight:500}.cal button.now{box-shadow:inset 0 0 0 1.5px var(--ink)}.cal button.sel{background:var(--red);color:#fff;font-weight:700}.cal button:disabled{opacity:.25}
+.tph{display:flex;justify-content:center;align-items:center;font:800 46px Archivo,system-ui,sans-serif;line-height:1}.tph button{font:inherit;border:0;background:none;padding:0 6px;min-height:0;color:var(--mute)}.tph button.on{color:var(--ink)}
+.tpl{text-align:center;font-size:13px;color:var(--mute);margin:4px 0 0}
+.dial{position:relative;width:min(272px,74vw);aspect-ratio:1;margin:12px auto 16px;border-radius:50%;background:#f0f0f0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.dial span{position:absolute;width:38px;height:38px;margin:-19px 0 0 -19px;display:grid;place-items:center;border-radius:50%;font-weight:600;font-size:15px;pointer-events:none;z-index:1}.dial span.inr{font-size:13px;color:var(--mute);width:32px;height:32px;margin:-16px 0 0 -16px}.dial span.sel{background:var(--red);color:#fff}
+.dial .hand{position:absolute;left:50%;bottom:50%;width:2px;margin-left:-1px;background:var(--red);transform-origin:50% 100%}.dial .hand::after{content:"";position:absolute;left:-3px;bottom:-4px;width:8px;height:8px;border-radius:50%;background:var(--red)}
 .shr{display:grid;grid-template-columns:5.2em minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 4.2em;gap:6px;align-items:center}.shr input{margin:0;padding:8px 6px}.shr .note{font-size:13px}.shr .ot{color:var(--red);font-weight:700}
-@media(max-width:600px){.shr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 3.6em}.shr>span:first-child{grid-column:1/-1}.shr input[type=date]{grid-column:1/-1}}
+@media(max-width:600px){.shr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 3.6em}.shr>span:first-child{grid-column:1/-1}.shr>.pkw.d{grid-column:1/-1}}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 6px}
 td{border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:middle}
@@ -159,16 +168,12 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 </div>
 <datalist id="clients"></datalist>
 <div>
-<label>Art der Schicht</label>
-<div class="seg" role="group" aria-label="Schichtart" id="jType" style="margin-top:4px"><button type="button" data-t="8" aria-pressed="false">8 h</button><button type="button" data-t="12" aria-pressed="false">12 h</button><button type="button" data-t="24" aria-pressed="false">24 h</button></div>
-</div>
-<div>
 <label>Vergütung</label>
 <div class="seg" role="group" aria-label="Vergütung" id="jPay" style="margin-top:4px"><button type="button" data-p="h" aria-pressed="true">Pro Stunde</button><button type="button" data-p="s" aria-pressed="false">Pro Schicht</button><button type="button" data-p="f" aria-pressed="false">Festpreis</button></div>
 </div>
 <div class="grid g3">
-<label>Beginn<input id="jFrom" type="time"></label>
-<label>Ende<input id="jTo" type="time"></label>
+<label>Schichtbeginn<input id="jFrom" type="time"></label>
+<label>Schichtende<input id="jTo" type="time"></label>
 <label>Überstunden €/h<input id="jOt" type="number" step="0.5" min="0" inputmode="decimal"></label>
 </div>
 <p class="note" id="jDur" style="margin:-4px 0 0"></p>
@@ -328,6 +333,7 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 
 <div id="simBar" role="status"><span>SIMULATION – nichts wird gespeichert, nichts landet im Fahrtenbuch oder in den Finanzen.</span><button type="button" id="simOff">Simulation beenden</button></div>
 <dialog id="attD"><div class="row" style="justify-content:space-between"><h3 id="attT" style="margin:0"></h3><div class="row"><button type="button" id="attDl">Herunterladen</button><button type="button" class="pri" id="attX">Schließen</button></div></div><div id="attB"></div></dialog>
+<dialog id="pkD" aria-label="Auswahl"></dialog>
 <dialog id="askD"><form method="dialog" class="grid"><h3 id="askT" style="margin:0"></h3><p id="askP" style="margin:0"></p><div class="row" id="askB" style="justify-content:flex-end"></div></form></dialog>
 <div id="toast" role="status"><span id="toastT"></span><button class="sm" id="toastB">Rückgängig</button></div>
 
@@ -374,9 +380,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#menu').hidden)
 addEventListener('hashchange',route);route();
 
 /* ---------- Auftragsrechner ---------- */
-let jType=0,sims=[];
+let sims=[];
 let jPay='h';const RL={h:'Stundensatz €',s:'Preis pro Schicht €',f:'Festpreis gesamt €'};
-const ratePh=()=>{$('#jRate').placeholder=jPay==='h'&&jType?`${num(S()['rate'+jType],2)} (Standard)`:'';$('#jRateL').textContent=RL[jPay]};
+/* Standard-Stundensatz je nach Schichtlänge aus den Einstellungen */
+const rateFor=h=>{const s=S();return +(h>18?s.rate24:h>10?s.rate12:s.rate8)||0};
+const ratePh=()=>{const d=hDiff($('#jFrom').value,$('#jTo').value);$('#jRate').placeholder=jPay==='h'&&d?`${num(rateFor(d),2)} (Standard)`:'';$('#jRateL').textContent=RL[jPay];$('#jOt').placeholder={h:'wie Stundensatz',s:'Schichtpreis ÷ Stunden',f:'keine'}[jPay]};
 function setPay(p){jPay=p;$$('#jPay button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.p===p));ratePh()}
 $('#jPay').onclick=e=>{const b=e.target.closest('button');if(!b)return;setPay(b.dataset.p);calc()};
 const val=id=>parseFloat($(id).value)||0;
@@ -385,79 +393,81 @@ $('#mReal').onclick=()=>setMode(false);$('#simOff').onclick=()=>{resetJob();show
 function showJobs(edit,mode){jView=edit?'edit':'list';$('#jListV').hidden=edit;$('#jEditV').hidden=!edit;setMode(edit?mode:sim);scrollTo(0,0);if(edit)$('#jClient').focus({preventScroll:true})}
 $('#jNew').onclick=()=>showJobs(true,false);$('#jNewSim').onclick=()=>showJobs(true,true);
 $('#jBack').onclick=()=>{resetJob();showJobs(false)};$('#mSim').onclick=()=>setMode(true);
-$('#jType').onclick=e=>{const b=e.target.closest('button');if(!b)return;jType=+b.dataset.t;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(!$('#jFrom').value)$('#jFrom').value='07:00';$('#jTo').value=addT($('#jFrom').value,jType);syncTimes();ratePh();buildDates();calc()};
 const tMin=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+(m||0)};
-const addT=(t,h)=>{const m=(tMin(t)+Math.round(h*60))%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
-/* Ende vor Beginn = Folgetag; bei 24-h-Diensten zählt ein Ende kurz nach Beginn als übernächster Morgen (Überstunden) */
-const hDiff=(a,b,T=0)=>{if(!a||!b)return 0;let d=tMin(b)-tMin(a);if(d<=0)d+=1440;if(T&&d<T*30)d+=1440;return d/60};
+/* Ende vor oder gleich Beginn = Folgetag. p = geplante Stunden: endet ein langer Dienst kurz nach Beginn, ist der übernächste Morgen gemeint (Überstunden) */
+const hDiff=(a,b,p=0)=>{if(!a||!b)return 0;let d=tMin(b)-tMin(a);if(d<=0)d+=1440;if(p&&d<p*30)d+=1440;return d/60};
 const hFmt=h=>num(h,2)+' h';
-/* Vergütung inkl. Überstunden: hs = Stunden je Schicht, T = Sollstunden je Schicht */
-function payCalc(pay,rate,ot,T,hs){const n=hs.length,hours=hs.reduce((a,b)=>a+b,0),otH=hs.reduce((a,h)=>a+Math.max(0,h-T),0),regH=hours-otH;
- const otRate=ot!=null&&ot!==''?+ot:pay==='h'?rate:pay==='s'&&T?rate/T:0;
- const base=pay==='h'?regH*rate:pay==='s'?n*rate:(n?rate:0),otAmt=otH*otRate;
- return {n,hours,otH,regH,otRate,otDef:!(ot!=null&&ot!==''),base,otAmt,pay:base+otAmt}}
-const jobShifts=j=>j.shifts&&j.shifts.length?j.shifts.map(x=>({...x,h:x.s&&x.e?hDiff(x.s,x.e,+j.type):+j.type})):j.dates.map(d=>({d,s:'',e:'',h:+j.type}));
-const jobPay=(j,sh=jobShifts(j))=>payCalc(j.pay||'h',+j.rate||0,j.otRate,+j.type,sh.map(x=>x.h));
+/* Vergütung: hs = tatsächliche Stunden je Schicht, ps = geplante Stunden je Schicht. Überstunden = Mehr gegenüber dem Plan */
+function payCalc(pay,rate,ot,hs,ps){const own=ot!=null&&ot!=='',n=hs.length,hours=hs.reduce((a,b)=>a+b,0);let otH=0,otAmt=0;
+ hs.forEach((h,i)=>{const p=ps[i]??h,o=Math.max(0,h-p);otH+=o;otAmt+=o*(own?+ot:pay==='h'?rate:pay==='s'&&p?rate/p:0)});
+ const regH=hours-otH,base=pay==='h'?regH*rate:pay==='s'?n*rate:(n?rate:0);
+ return {n,hours,otH,regH,otRate:otH?otAmt/otH:(own?+ot:0),otDef:!own,base,otAmt,pay:base+otAmt}}
+const jobShifts=j=>j.shifts&&j.shifts.length?j.shifts.map(x=>{const p=x.p??+j.type;return {...x,p,h:x.s&&x.e?hDiff(x.s,x.e,p):p}}):j.dates.map(d=>({d,s:'',e:'',p:+j.type,h:+j.type}));
+const jobPay=(j,sh=jobShifts(j))=>payCalc(j.pay||'h',+j.rate||0,j.otRate,sh.map(x=>x.h),sh.map(x=>x.p));
 const jobTimes=j=>jobShifts(j).map(x=>de(x.d).slice(0,6)+(x.s?` ${x.s}–${x.e}`:'')).join(', ');
+/* Kurzbeschreibung: „3 × 12 h“ bei gleich langen Schichten, sonst „3 Schichten · 37 h“ */
+const jobDesc=j=>{const ps=jobShifts(j).map(x=>x.p);return ps.every(p=>Math.abs(p-ps[0])<0.01)?`${ps.length} × ${num(ps[0],2)} h`:`${ps.length} Schichten · ${hFmt(ps.reduce((a,b)=>a+b,0))}`};
 function syncTimes(){const f=$('#jFrom').value,t=$('#jTo').value;for(const r of $$('#dates .shr')){const [a,b]=r.querySelectorAll('input[type=time]');if(a.dataset.m!=='1')a.value=f;if(b.dataset.m!=='1')b.value=t}rowH()}
-function rowH(){for(const r of $$('#dates .shr')){const [a,b]=r.querySelectorAll('input[type=time]'),h=a.value&&b.value?hDiff(a.value,b.value,jType):0,o=h-jType,el=r.querySelector('.h');el.textContent=h?hFmt(h):'';el.className='note h'+(jType&&o>0.001?' ot':'');el.title=jType&&o>0.001?`${hFmt(o)} Überstunden`:''}
- const d=hDiff($('#jFrom').value,$('#jTo').value,jType),o=d-jType;$('#jDur').textContent=d?`Dauer je Schicht: ${hFmt(d)}`+(jType&&Math.abs(o)>0.001?(o>0?` · ${hFmt(o)} Überstunden je Schicht`:` · ${hFmt(-o)} kürzer als ${jType} h`):''):''}
-$('#jFrom').addEventListener('input',()=>{if($('#jTo').dataset.m!=='1'&&jType&&$('#jFrom').value)$('#jTo').value=addT($('#jFrom').value,jType);syncTimes()});
-$('#jTo').addEventListener('input',()=>{$('#jTo').dataset.m='1';syncTimes()});
+function rowH(){for(const r of $$('#dates .shr')){const [a,b]=r.querySelectorAll('input[type=time]'),h=hDiff(a.value,b.value);r.querySelector('.h').textContent=h?hFmt(h):''}
+ const f=$('#jFrom').value,t=$('#jTo').value,d=hDiff(f,t);$('#jDur').textContent=d?`Dauer je Schicht: ${hFmt(d)}`+(tMin(t)<=tMin(f)?' (Ende am Folgetag)':''):''}
+$('#jFrom').addEventListener('input',()=>{syncTimes();ratePh()});
+$('#jTo').addEventListener('input',()=>{syncTimes();ratePh()});
 $('#dates').addEventListener('input',e=>{if(e.target.type==='time')e.target.dataset.m='1';rowH()});
-function buildDates(){const n=Math.min(60,Math.max(0,Math.round(val('#jCount'))));const st=$('#jStart').value;if(!st||!n){$('#dates').innerHTML='';return}const old=$$('#dates input[type=date]').map(i=>i.value);const step=jType===24?2:1;
-const ot=$$('#dates .shr').map(r=>[...r.querySelectorAll('input[type=time]')].map(x=>x.dataset.m==='1'?x.value:null)),f=$('#jFrom').value,t=$('#jTo').value;
+function buildDates(){const n=Math.min(60,Math.max(0,Math.round(val('#jCount'))));const st=$('#jStart').value;if(!st||!n){$('#dates').innerHTML='';return}const old=$$('#dates input[type=date]').map(i=>i.value);
+const f=$('#jFrom').value,t=$('#jTo').value,step=hDiff(f,t)>=20?2:1;
+const ot=$$('#dates .shr').map(r=>[...r.querySelectorAll('input[type=time]')].map(x=>x.dataset.m==='1'?x.value:null));
 $('#dates').innerHTML=Array.from({length:n},(_,i)=>{const o=ot[i]||[];return `<div class="shr"><span class="note">Schicht ${i+1}</span><input type="date" aria-label="Schicht ${i+1} Datum" value="${esc(old[i]&&!dirtyStart?old[i]:addDays(st,i*step))}"><input type="time" aria-label="Schicht ${i+1} Beginn" value="${esc(o[0]??f)}"${o[0]!=null?' data-m="1"':''}><input type="time" aria-label="Schicht ${i+1} Ende" value="${esc(o[1]??t)}"${o[1]!=null?' data-m="1"':''}><span class="note h"></span></div>`}).join('');dirtyStart=false;rowH()}
 let dirtyStart=false;
 $('#jStart').onchange=()=>{dirtyStart=true;buildDates()};
 $('#jCount').addEventListener('input',buildDates);
 $('#jf').addEventListener('input',calc);
-$('#jClient').addEventListener('change',()=>{const j=all('job').filter(j=>j.client===$('#jClient').value).sort((a,b)=>b.created.localeCompare(a.created))[0];if(j){$('#jAddr').value=j.addr||'';$('#jKm').value=j.km;$('#jKm').dataset.auto='0';$('#jReimb').value=j.reimb||0;setPay(j.pay||'h');$('#jRate').value=j.rate??'';$('#jOt').value=j.otRate??'';const f=(j.shifts||[])[0];if(f&&f.s){$('#jFrom').value=f.s;$('#jTo').value=f.e;$('#jTo').dataset.m=f.e===addT(f.s,+j.type)?'0':'1';syncTimes()}calc()}});
+$('#jClient').addEventListener('change',()=>{const j=all('job').filter(j=>j.client===$('#jClient').value).sort((a,b)=>b.created.localeCompare(a.created))[0];if(j){$('#jAddr').value=j.addr||'';$('#jKm').value=j.km;$('#jKm').dataset.auto='0';$('#jReimb').value=j.reimb||0;setPay(j.pay||'h');$('#jRate').value=j.rate??'';$('#jOt').value=j.otRate??'';const f=(j.shifts||[])[0];if(f&&f.s){$('#jFrom').value=f.s;$('#jTo').value=f.e;syncTimes();ratePh()}calc()}});
 
 function compute(){
- const s=S(),T=jType||0,n=T?Math.max(0,Math.round(val('#jCount'))):0,rate=$('#jRate').value===''?(T&&jPay==='h'?+s['rate'+T]||0:0):val('#jRate'),km=val('#jKm'),rt=$('#jRt').checked,per=$('#jPer').checked;
- const rows=!sim?$$('#dates .shr'):[],d=hDiff($('#jFrom').value,$('#jTo').value,T)||T;
- const hs=rows.length===n&&n?rows.map(r=>{const [a,b]=r.querySelectorAll('input[type=time]');return a.value&&b.value?hDiff(a.value,b.value,T):d}):Array(n).fill(d);
- const P=payCalc(jPay,rate,$('#jOt').value,T,hs),hours=P.hours;
+ const s=S(),n=Math.max(0,Math.round(val('#jCount'))),km=val('#jKm'),rt=$('#jRt').checked,per=$('#jPer').checked;
+ const rows=!sim?$$('#dates .shr'):[],d=hDiff($('#jFrom').value,$('#jTo').value);
+ const hs=rows.length===n&&n?rows.map(r=>{const [a,b]=r.querySelectorAll('input[type=time]');return a.value&&b.value?hDiff(a.value,b.value):d}):Array(n).fill(d);
+ const ok=n>0&&hs.every(h=>h>0);
+ const rate=$('#jRate').value===''?(jPay==='h'?rateFor(hs[0]||0):0):val('#jRate');
+ const P=payCalc(jPay,rate,$('#jOt').value,hs,hs),hours=P.hours;
  const trips=n?(per?n:1):0,kmTrip=km*(rt?2:1),kmTot=kmTrip*trips;
  const pay=P.pay,reim=kmTot*val('#jReimb'),rev=pay+reim,travel=kmTot*s.kmRate,other=val('#jOther'),cost=travel+other,profit=rev-cost;
  const drive=s.speed>0?kmTot/s.speed:0,eff=hours+drive>0?profit/(hours+drive):0;
  const y=+($('#jStart').value||today()).slice(0,4),before=yearBase(y),taxable=Math.max(0,Math.max(0,before+profit)-Math.max(0,before)),offset=profit>0?profit-taxable:0,tax=taxable*s.reserve/100;
- const vma=s.vma?n*(T===24?28:T===12?14:(km>0?14:0)):0;
- return {P,hs,n,rate,km,rt,per,trips,kmTrip,kmTot,hours,pay,reim,rev,travel,other,cost,profit,drive,eff,tax,net:profit-tax,vma,target:s.target,kmRate:s.kmRate,pay:jPay,payAmt:P.base,y,before,taxable,offset,reserve:s.reserve};
+ const vma=s.vma?hs.reduce((a,h)=>a+(h>=24?28:(h>8||km>0)?14:0),0):0;
+ return {ok,P,hs,n,rate,km,rt,per,trips,kmTrip,kmTot,hours,pay,reim,rev,travel,other,cost,profit,drive,eff,tax,net:profit-tax,vma,target:s.target,kmRate:s.kmRate,pay:jPay,payAmt:P.base,y,before,taxable,offset,reserve:s.reserve};
 }
 function calc(){
  const r=compute();
- $('#rProfit').textContent=r.n?eur(r.profit):'–';
+ $('#rProfit').textContent=r.ok?eur(r.profit):'–';
  const ok=r.eff>=r.target;
- $('#rVerdict').innerHTML=r.n?`<span style="color:${ok?'var(--ink)':'var(--red)'}">${ok?'Lohnt sich':'Lohnt sich eher nicht'}</span> · ${eur(r.eff)} pro Stunde inkl. Fahrzeit`:(jType?'Bitte Anzahl der Schichten eingeben':'Bitte Schichtart und Anzahl der Schichten wählen');
- if(!r.n){$('#rSplit').innerHTML='';$('#rSum').innerHTML='';return}
+ $('#rVerdict').innerHTML=r.ok?`<span style="color:${ok?'var(--ink)':'var(--red)'}">${ok?'Lohnt sich':'Lohnt sich eher nicht'}</span> · ${eur(r.eff)} pro Stunde inkl. Fahrzeit`:(r.n?'Bitte Schichtbeginn und Schichtende wählen':'Bitte Schichtbeginn, Schichtende und Anzahl der Schichten eingeben');
+ if(!r.ok){$('#rSplit').innerHTML='';$('#rSum').innerHTML='';return}
  const T=Math.max(r.rev,r.cost,1),w=x=>Math.max(0,x)/T*100;
  $('#rSplit').innerHTML=`<i class="in" style="width:${w(r.net)}%"></i><i style="width:${w(r.tax)}%;background:var(--mute)"></i><i class="out" style="width:${w(r.cost)}%"></i>`;
  const L=[[r.pay==='h'?`Honorar · ${num(r.P.regH,2)} h × ${eur(r.rate)}`:r.pay==='s'?`Honorar · ${r.n} Schichten × ${eur(r.rate)}`:`Honorar · Festpreis für ${r.n} Schichten`,eur(r.payAmt)]];
- if(r.P.otH>0.001)L.push(r.P.otRate?[`Überstunden · ${num(r.P.otH,2)} h × ${eur(r.P.otRate)}${r.P.otDef&&r.pay==='s'?' (Schichtpreis ÷ '+jType+' h)':''}`,eur(r.P.otAmt)]:[`Überstunden · ${num(r.P.otH,2)} h – ohne Satz nicht vergütet`,eur(0)]);
  if(r.reim)L.push([`Fahrtkostenerstattung`,eur(r.reim)]);
  L.push([`Fahrtkosten · ${num(r.kmTot)} km × ${eur(r.kmRate)}`,'− '+eur(r.travel)]);
  if(r.other)L.push(['Sonstige Kosten','− '+eur(r.other)]);
  L.push(['Gewinn vor Steuern',eur(r.profit),'tot'],[`Jahresergebnis ${r.y} bisher`,eur(r.before)]);
  if(r.offset>0)L.push(['Verlustausgleich – keine Rücklage nötig',eur(r.offset)]);
  L.push([`Steuerrücklage ${r.reserve} % auf ${eur(r.taxable)}`,'− '+eur(r.tax)],['Bleibt dir',eur(r.net),'tot'],
- ['Zeit gesamt',`${num(r.hours)} h Dienst + ${num(r.drive,1)} h Fahrt`],[`Fahrten`,`${r.trips} × ${num(r.kmTrip)} km`]);
+ ['Zeit gesamt',`${num(r.hours,2)} h Dienst + ${num(r.drive,1)} h Fahrt`],[`Fahrten`,`${r.trips} × ${num(r.kmTrip)} km`]);
  if(r.vma)L.push(['Verpflegungsmehraufwand (absetzbar)',eur(r.vma)]);
  $('#rSum').innerHTML=L.map(([a,b,c])=>`<dt class="${c||''}">${esc(a)}</dt><dd class="${c||''}">${esc(b)}</dd>`).join('');
 }
 $('#jSave').onclick=()=>{
  const r=compute(),client=$('#jClient').value.trim();
  if(!client){$('#jClient').focus();toast('Bitte Auftraggeber eintragen');return}
- if(!jType){toast('Bitte Schichtart wählen');return}
  if(!r.n){$('#jCount').focus();toast('Bitte Anzahl der Schichten eingeben');return}
- if(!$('#jStart').value){$('#jStart').focus();toast('Bitte ersten Dienst eintragen');return}
- const shifts=$$('#dates .shr').map(x=>{const [d,a,b]=x.querySelectorAll('input');return {d:d.value,s:a.value,e:b.value}}).filter(x=>x.d).sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s));
- if(!shifts.length)shifts.push({d:today(),s:$('#jFrom').value,e:$('#jTo').value});
+ if(!r.ok){toast('Bitte Schichtbeginn und Schichtende wählen');return}
+ if(!$('#jStart').value){toast('Bitte ersten Dienst wählen');return}
+ const shifts=$$('#dates .shr').map(x=>{const [d,a,b]=x.querySelectorAll('input');return {d:d.value,s:a.value,e:b.value,p:hDiff(a.value,b.value)}}).filter(x=>x.d&&x.p).sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s));
+ if(!shifts.length){toast('Bitte Datum und Zeiten der Schichten prüfen');return}
  const dates=shifts.map(x=>x.d);
  const s=S(),id=nid();
- const job={kind:'job',id,client,addr:$('#jAddr').value.trim(),type:jType,count:r.n,rate:r.rate,pay:jPay,km:r.km,rt:r.rt,per:r.per,reimb:val('#jReimb'),other:r.other,dates,shifts,otRate:$('#jOt').value===''?null:val('#jOt'),hours:r.hours,ot:r.P.otH,note:$('#jNote').value.trim(),total:r.rev,created:today()};
- const to=client+(job.addr?', '+job.addr:''),purpose=`Auftrag ${client} – ${jType}-h-Schicht`;
+ const job={kind:'job',id,client,addr:$('#jAddr').value.trim(),type:Math.round(shifts[0].p*100)/100,count:shifts.length,rate:r.rate,pay:jPay,km:r.km,rt:r.rt,per:r.per,reimb:val('#jReimb'),other:r.other,dates,shifts,otRate:$('#jOt').value===''?null:val('#jOt'),hours:r.hours,ot:0,note:$('#jNote').value.trim(),total:r.rev,created:today()};
+ const to=client+(job.addr?', '+job.addr:''),purpose=`Auftrag ${client} – Dienst`;
  const trips=(r.per?dates:[dates[0]]).map(d=>({kind:'trip',id:nid(),date:d,from:s.home,to,purpose,km:r.kmTrip,status:'geplant',jobId:id}));
  const os=[job,...trips];
  if(r.other){const t={kind:'tx',id:nid(),date:dates[0],type:'out',amount:r.other,cat:ECATS[8],label:'Sonstige Kosten '+client,jobId:id};t.no=nextNo('AG',t.date);os.push(t,...noHw([t]))}
@@ -465,11 +475,11 @@ $('#jSave').onclick=()=>{
  toast(`Auftrag angelegt · ${trips.length} Fahrt${trips.length>1?'en':''} als geplant eingetragen`);
  resetJob();showJobs(false);
 };
-$('#simKeep').onclick=()=>{const r=compute();sims.push({label:`${$('#jClient').value||'Ohne Name'} · ${r.n} × ${num(r.hs[0]||jType,2)} h · ${({h:eur(r.rate)+'/h',s:eur(r.rate)+'/Schicht',f:'Festpreis '+eur(r.rate)})[r.pay]} · ${num(r.km)} km`,r});renderSims()};
+$('#simKeep').onclick=()=>{const r=compute();if(!r.ok)return toast('Bitte erst Zeiten und Anzahl eingeben');sims.push({label:`${$('#jClient').value||'Ohne Name'} · ${r.n} × ${hFmt(r.hs[0])} · ${({h:eur(r.rate)+'/h',s:eur(r.rate)+'/Schicht',f:'Festpreis '+eur(r.rate)})[r.pay]} · ${num(r.km)} km`,r});renderSims()};
 function renderSims(){const el=$('#simList');el.style.display=sim&&sims.length?'flex':'none';const best=Math.max(...sims.map(s=>s.r.eff));
  el.innerHTML=`<h3>Vergleich</h3><table><thead><tr><th>Variante</th><th class="n">Gewinn</th><th class="n">€/h eff.</th><th></th></tr></thead><tbody>${sims.map((s,i)=>`<tr><td>${s.r.eff===best?'<b>':''}${esc(s.label)}${s.r.eff===best?'</b>':''}</td><td class="n">${eur(s.r.profit)}</td><td class="n">${eur(s.r.eff)}</td><td><button class="sm" data-rs="${i}" aria-label="Entfernen">✕</button></td></tr>`).join('')}</tbody></table>`}
 $('#simList').onclick=e=>{const b=e.target.closest('[data-rs]');if(b){sims.splice(+b.dataset.rs,1);renderSims()}};
-function resetJob(){$('#jf').reset();$('#jTo').dataset.m='0';$('#jDur').textContent='';kmSeq++;$('#jKm').dataset.auto='1';kmInfo('');jType=0;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed','false'));setPay('h');$('#dates').innerHTML='';calc()}
+function resetJob(){$('#jf').reset();$('#jDur').textContent='';kmSeq++;$('#jKm').dataset.auto='1';kmInfo('');setPay('h');$('#dates').innerHTML='';calc()}
 $('#jReset').onclick=resetJob;
 
 /* ---------- Ableitungen ---------- */
@@ -506,7 +516,7 @@ function renderHome(){
  const ts=all('trip').filter(x=>x.status!=='bestaetigt'&&x.date<=t).sort((a,b)=>a.date.localeCompare(b.date));
  $('#hTrips').innerHTML=ts.length?ts.map(x=>`<div class="li"><div><b>${de(x.date)}</b> · ${esc(x.to)}<div class="note">${num(x.km,1)} km · ${eur(x.km*s.kmRate)}</div></div><button class="sm pri" data-conf="${esc(x.id)}">Bestätigen</button></div>`).join('')+(ts.length>1?`<button class="sm" style="margin-top:12px" data-confall>Alle ${ts.length} bestätigen</button>`:''):'<p class="empty">Alles bestätigt.</p>';
  const js=all('job').filter(j=>j.dates.some(d=>d>=t)).sort((a,b)=>a.dates.find(d=>d>=t).localeCompare(b.dates.find(d=>d>=t)));
- $('#hJobs').innerHTML=js.length?js.map(j=>{const nx=j.dates.filter(d=>d>=t);return `<div class="li"><div><b>${esc(j.client)}</b><div class="note">nächster Dienst ${de(nx[0])} · noch ${nx.length} von ${j.count} × ${j.type} h</div></div><b>${eur(j.total)}</b></div>`}).join(''):'<p class="empty">Keine anstehenden Aufträge.</p>';
+ $('#hJobs').innerHTML=js.length?js.map(j=>{const nx=j.dates.filter(d=>d>=t);return `<div class="li"><div><b>${esc(j.client)}</b><div class="note">nächster Dienst ${de(nx[0])} · noch ${nx.length} von ${j.count} ${j.count===1?'Schicht':'Schichten'}</div></div><b>${eur(j.total)}</b></div>`}).join(''):'<p class="empty">Keine anstehenden Aufträge.</p>';
  const is=all('inv').filter(i=>!i.paid).sort((a,b)=>a.date.localeCompare(b.date));
  $('#hInv').innerHTML=is.length?is.map(i=>`<div class="li"><div><b>${esc(i.no)}</b> · ${esc(i.client)}<div class="note">vom ${de(i.date)}</div></div><b>${eur(invTotal(i))}</b></div>`).join(''):'<p class="empty">Keine offenen Rechnungen.</p>';
 }
@@ -518,7 +528,7 @@ function renderJobs(){
  const js=all('job').sort((a,b)=>b.dates[0].localeCompare(a.dates[0]));
  $('#jobT tbody').innerHTML=js.length?js.map(j=>{const inv=invOf(j.id),st=inv?(inv.paid?['bezahlt','ok']:['abgerechnet','']):['geplant','plan'];
  const nT=all('trip').filter(t=>t.jobId===j.id).length,nA=all('tx').filter(t=>t.jobId===j.id).length;
- return `<tr><td><b>${esc(j.client)}</b>${j.note?`<div class="note">${esc(j.note)}</div>`:''}<div class="note">${nT} ${nT===1?'Fahrt':'Fahrten'} · ${nA} ${nA===1?'Ausgabe':'Ausgaben'}</div></td><td>${de(j.dates[0])}${j.dates.length>1?' – '+de(j.dates[j.dates.length-1]):''}</td><td>${j.count} × ${j.type} h${(()=>{const P=jobPay(j);return P.otH>0.001?`<div class="note">+ ${hFmt(P.otH)} Überstunden</div>`:Math.abs(P.hours-j.count*j.type)>0.001?`<div class="note">${hFmt(P.hours)} gesamt</div>`:''})()}</td><td class="n">${eur(inv?invTotal(inv):j.total)}</td><td><span class="tag ${st[1]}">${st[0]}</span></td>
+ return `<tr><td><b>${esc(j.client)}</b>${j.note?`<div class="note">${esc(j.note)}</div>`:''}<div class="note">${nT} ${nT===1?'Fahrt':'Fahrten'} · ${nA} ${nA===1?'Ausgabe':'Ausgaben'}</div></td><td>${de(j.dates[0])}${j.dates.length>1?' – '+de(j.dates[j.dates.length-1]):''}</td><td>${jobDesc(j)}${(()=>{const P=jobPay(j);return P.otH>0.001?`<div class="note">+ ${hFmt(P.otH)} Überstunden</div>`:''})()}</td><td class="n">${eur(inv?invTotal(inv):j.total)}</td><td><span class="tag ${st[1]}">${st[0]}</span></td>
  <td><div class="acts">${inv?`<button class="sm" data-pdf="${esc(inv.id)}">PDF</button>`:`<button class="sm" data-mkinv="${esc(j.id)}">Rechnung</button>`}<button class="sm" data-tjob="${esc(j.id)}">Zeiten</button><button class="sm" data-djob="${esc(j.id)}">Löschen</button></div></td></tr>`}).join(''):`<tr><td colspan="6" class="empty">Noch keine Aufträge. Lege über „Neuer Auftrag“ den ersten an.</td></tr>`;
 }
 $('#jobT').onclick=e=>{const b=e.target.closest('button');if(!b)return;
@@ -526,17 +536,17 @@ $('#jobT').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.pdf)pdf(items.get(b.dataset.pdf));
  if(b.dataset.tjob)jobTimesDlg(b.dataset.tjob);
  if(b.dataset.djob)delJob(b.dataset.djob)};
-async function jobTimesDlg(id){const j=items.get(id);if(!j)return;const sh=jobShifts(j),T=+j.type;
+async function jobTimesDlg(id){const j=items.get(id);if(!j)return;const sh=jobShifts(j);
  const row=(x,i)=>`<div class="shr"><span class="note">Schicht ${i+1}</span><input type="date" aria-label="Schicht ${i+1} Datum" value="${esc(x.d)}" required><input type="time" aria-label="Schicht ${i+1} Beginn" value="${esc(x.s)}"><input type="time" aria-label="Schicht ${i+1} Ende" value="${esc(x.e)}"><span class="note h"></span></div>`;
- const p=ask('Zeiten bearbeiten',`<span class="note" style="display:block;margin-bottom:10px">${esc(j.client)} · ${j.count} × ${T}-h-Schicht. Trage die tatsächlichen Zeiten ein, Überstunden werden automatisch berechnet.</span><span id="tjRows" style="display:grid;gap:8px">${sh.map(row).join('')}</span><span class="note" id="tjSum" style="display:block;margin-top:10px"></span>`,[['','Abbrechen'],['ok','Speichern','pri']]);
- const read=()=>$$('#tjRows .shr').map(r=>{const [d,a,b]=r.querySelectorAll('input');return {d:d.value,s:a.value,e:b.value,h:a.value&&b.value?hDiff(a.value,b.value,T):T}});
- const upd=()=>{const ns=read();$$('#tjRows .shr').forEach((r,i)=>{const h=ns[i].h,el=r.querySelector('.h');el.textContent=hFmt(h);el.className='note h'+(h-T>0.001?' ot':'')});
+ const p=ask('Zeiten bearbeiten',`<span class="note" style="display:block;margin-bottom:10px">${esc(j.client)} · ${jobDesc(j)} geplant. Trage die tatsächlichen Zeiten ein. Was länger dauert als geplant, zählt als Überstunden.</span><span id="tjRows" style="display:grid;gap:8px">${sh.map(row).join('')}</span><span class="note" id="tjSum" style="display:block;margin-top:10px"></span>`,[['','Abbrechen'],['ok','Speichern','pri']]);
+ const read=()=>$$('#tjRows .shr').map((r,i)=>{const [d,a,b]=r.querySelectorAll('input'),p=sh[i].p;return {d:d.value,s:a.value,e:b.value,p,h:a.value&&b.value?hDiff(a.value,b.value,p):p}});
+ const upd=()=>{const ns=read();$$('#tjRows .shr').forEach((r,i)=>{const h=ns[i].h,el=r.querySelector('.h');el.textContent=hFmt(h);el.className='note h'+(h-ns[i].p>0.001?' ot':'')});
   const P=jobPay(j,ns);$('#tjSum').textContent=`${hFmt(P.hours)} gesamt`+(P.otH>0.001?` · davon ${hFmt(P.otH)} Überstunden${P.otRate?' × '+eur(P.otRate):' (ohne Satz)'}`:'')+` · Honorar ${eur(P.pay)}`};
  $('#tjRows').addEventListener('input',upd);upd();
  if(await p!=='ok')return;
  const ns=read().filter(x=>x.d).sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s));if(!ns.length)return;
  const P=jobPay(j,ns),reim=(+j.km||0)*(j.rt?2:1)*(j.per?ns.length:1)*(+j.reimb||0);
- const nj={...j,shifts:ns.map(({d,s,e})=>({d,s,e})),dates:ns.map(x=>x.d),hours:P.hours,ot:P.otH,total:P.pay+reim};
+ const nj={...j,shifts:ns.map(({d,s,e,p})=>({d,s,e,p})),dates:ns.map(x=>x.d),hours:P.hours,ot:P.otH,total:P.pay+reim};
  const os=[nj],od=j.dates;
  for(const t of all('trip').filter(t=>t.jobId===id&&t.status==='geplant')){const i=od.indexOf(t.date);if(i>=0&&nj.dates[i]&&nj.dates[i]!==t.date)os.push({...t,date:nj.dates[i]})}
  put(...os);toast(invOf(id)?'Zeiten gespeichert. Es gibt schon eine Rechnung – bitte dort anpassen.':`Zeiten gespeichert · neuer Betrag ${eur(nj.total)}`)}
@@ -641,15 +651,15 @@ const newNo=()=>nextNo('RE',today());
  F.date.addEventListener('change',()=>{const y=(F.date.value||'').slice(0,4);if(y&&(F.no.dataset.auto==='1'||(F.no.value.match(/\d{4}/)||[''])[0]!==y)){F.no.value=nextNo('RE',F.date.value);F.no.dataset.auto='1'}chk()});
  F.no.addEventListener('input',()=>{F.no.dataset.auto='0';chk()});var invChk=chk}
 function invFromJob(j){const s=S(),last=j.dates[j.dates.length-1];
- const dd=`${j.type}-Stunden-Dienst Rettungsdienst (${jobTimes(j)})`,pm=j.pay||'h',P=jobPay(j),r2=x=>Math.round(x*100)/100;
- const its=pm==='h'&&Math.abs(P.otRate-j.rate)<0.005?[{desc:dd,qty:r2(P.hours),unit:'Std.',price:j.rate}]:[pm==='h'?{desc:dd,qty:r2(P.regH),unit:'Std.',price:j.rate}:pm==='s'?{desc:dd,qty:j.count,unit:'Schicht',price:j.rate}:{desc:`${j.count} × ${dd}, Festpreis`,qty:1,unit:'pauschal',price:j.rate}];
+ const dd=`Dienst Rettungsdienst, ${j.count} ${j.count===1?'Schicht':'Schichten'} (${jobTimes(j)})`,pm=j.pay||'h',P=jobPay(j),r2=x=>Math.round(x*100)/100;
+ const its=pm==='h'&&Math.abs(P.otRate-j.rate)<0.005?[{desc:dd,qty:r2(P.hours),unit:'Std.',price:j.rate}]:[pm==='h'?{desc:dd,qty:r2(P.regH),unit:'Std.',price:j.rate}:pm==='s'?{desc:dd,qty:j.count,unit:'Schicht',price:j.rate}:{desc:`${dd}, Festpreis`,qty:1,unit:'pauschal',price:j.rate}];
  if(P.otH>0.001&&P.otRate&&!(pm==='h'&&its.length===1&&its[0].qty===r2(P.hours)))its.push({desc:'Überstunden',qty:r2(P.otH),unit:'Std.',price:r2(P.otRate)});
  if(j.reimb)its.push({desc:'Fahrtkostenerstattung',qty:j.km*(j.rt?2:1)*(j.per?j.count:1),unit:'km',price:j.reimb});
  invDlg({kind:'inv',id:nid(),jobId:j.id,no:newNo(),date:today(),period:de(j.dates[0])+(j.dates.length>1?' – '+de(last):''),client:j.client,addr:j.addr,items:its,note:'',paid:false})}
 function renderInv(){
  const t=today(),oj=all('job').filter(j=>!invOf(j.id)).sort((a,b)=>a.dates[a.dates.length-1].localeCompare(b.dates[b.dates.length-1]));
  $('#openJobT tbody').innerHTML=oj.length?oj.map(j=>{const last=j.dates[j.dates.length-1],done=last<=t;
-  return `<tr><td><b>${esc(j.client)}</b></td><td>${de(j.dates[0])}${j.dates.length>1?' – '+de(last):''}</td><td>${j.count} × ${j.type} h</td><td class="n">${eur(j.total)}</td><td>${done?'<span class="tag plan">abrechenbar</span>':'<span class="tag">läuft noch</span>'}</td><td><div class="acts"><button class="sm${done?' pri':''}" data-mkinv="${esc(j.id)}">Rechnung erstellen</button></div></td></tr>`}).join('')
+  return `<tr><td><b>${esc(j.client)}</b></td><td>${de(j.dates[0])}${j.dates.length>1?' – '+de(last):''}</td><td>${jobDesc(j)}</td><td class="n">${eur(j.total)}</td><td>${done?'<span class="tag plan">abrechenbar</span>':'<span class="tag">läuft noch</span>'}</td><td><div class="acts"><button class="sm${done?' pri':''}" data-mkinv="${esc(j.id)}">Rechnung erstellen</button></div></td></tr>`}).join('')
   :`<tr><td colspan="6" class="empty">Alle Aufträge sind abgerechnet.</td></tr>`;
  const is=all('inv').sort((a,b)=>b.date.localeCompare(a.date)||b.no.localeCompare(a.no));
  $('#invT tbody').innerHTML=is.length?is.map(i=>`<tr><td><b>${esc(i.no)}</b></td><td>${de(i.date)}</td><td>${esc(i.client)}</td><td class="n">${eur(invTotal(i))}</td><td>${i.paid?`<span class="tag ok">bezahlt ${de(i.paidDate)}</span>`:'<span class="tag plan">offen</span>'}</td><td><div class="acts"><button class="sm pri" data-pdf="${esc(i.id)}">PDF</button>${i.paid?`<button class="sm" data-unpaid="${esc(i.id)}">Offen</button>`:`<button class="sm" data-paid="${esc(i.id)}">Bezahlt</button>`}<button class="sm" data-einv="${esc(i.id)}">Bearbeiten</button><button class="sm" data-dinv="${esc(i.id)}">Löschen</button></div></td></tr>`).join(''):`<tr><td colspan="6" class="empty">Noch keine Rechnungen. Erstelle oben eine aus einem Auftrag.</td></tr>`;
@@ -920,6 +930,41 @@ async function autoKm(){const q=$('#jAddr').value.trim(),km=$('#jKm'),seq=++kmSe
  catch(e){if(seq===kmSeq)kmInfo('Strecke konnte nicht berechnet werden'+(navigator.onLine?'':' (offline)')+' – bitte km selbst eintragen.')}}
 $('#jAddr').addEventListener('input',()=>{clearTimeout(kmTimer);kmTimer=setTimeout(autoKm,900)});
 $('#jKm').addEventListener('input',()=>{$('#jKm').dataset.auto='0'});
+/* ---------- Kalender- und Uhrzeitauswahl ----------
+   Jedes Datums- und Zeitfeld bekommt eine unsichtbare Schaltfläche darüber. Antippen öffnet die eigene Auswahl,
+   per Tastatur (Tab) bleibt das normale Feld zum Tippen erreichbar. */
+const PKD=$('#pkD'),MN=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'],WD=['Mo','Di','Mi','Do','Fr','Sa','So'];
+function pkWrap(i){i.dataset.pk='1';const w=document.createElement('span');w.className='pkw '+(i.type==='date'?'d':'t');i.before(w);w.append(i);
+ const b=document.createElement('button');b.type='button';b.className='pkb';b.tabIndex=-1;b.setAttribute('aria-label',(i.getAttribute('aria-label')||(i.type==='date'?'Datum':'Uhrzeit'))+' wählen');
+ b.onclick=e=>{e.preventDefault();e.stopPropagation();if(!i.disabled&&!i.readOnly)(i.type==='date'?pickDate:pickTime)(i)};w.append(b)}
+const pkScan=()=>$$('input[type=date]:not([data-pk]),input[type=time]:not([data-pk])').forEach(pkWrap);
+new MutationObserver(pkScan).observe(document.body,{childList:true,subtree:true});pkScan();
+function pkSet(i,v){PKD.close();if(i.value===v)return;i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}
+PKD.addEventListener('click',e=>{if(e.target===PKD)PKD.close()});
+function pickDate(i){const v0=i.value||(i.min&&i.min>today()?i.min:today());let [y,m]=v0.split('-').map(Number);
+ const draw=()=>{const off=(new Date(y,m-1,1).getDay()+6)%7,days=new Date(y,m,0).getDate(),t=today();let c='<span></span>'.repeat(off);
+  for(let d=1;d<=days;d++){const v=`${y}-${p2(m)}-${p2(d)}`,dis=(i.min&&v<i.min)||(i.max&&v>i.max);c+=`<button type="button" data-v="${v}" class="${v===i.value?'sel':''}${v===t?' now':''}"${dis?' disabled':''} aria-label="${d}. ${MN[m-1]} ${y}">${d}</button>`}
+  PKD.innerHTML=`<div class="pkh"><button type="button" class="sm" data-nav="-1" aria-label="Vorheriger Monat">‹</button><b>${MN[m-1]} ${y}</b><button type="button" class="sm" data-nav="1" aria-label="Nächster Monat">›</button></div>
+  <div class="cal">${WD.map(w=>`<span class="wd">${w}</span>`).join('')}${c}</div>
+  <div class="row" style="justify-content:space-between"><div class="row"><button type="button" class="lnk" data-today>Heute</button>${i.required?'':'<button type="button" class="lnk" data-clear>Leeren</button>'}</div><button type="button" data-x>Abbrechen</button></div>`};
+ PKD.onclick=e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+  if(D.nav){m+=+D.nav;if(m<1){m=12;y--}if(m>12){m=1;y++}draw()}else if(D.v)pkSet(i,D.v);else if('today' in D)pkSet(i,today());else if('clear' in D)pkSet(i,'');else if('x' in D)PKD.close()};
+ draw();PKD.showModal()}
+function pickTime(i){let [h,mi]=(i.value||'07:00').split(':').map(Number),st='h';
+ const face=()=>{const L=[];for(let k=0;k<12;k++){const a=k*30;if(st==='h')L.push([k||12,a,1],[k?k+12:0,a,0]);else L.push([k*5,a,1])}
+  PKD.innerHTML=`<div class="tph"><button type="button" data-st="h" class="${st==='h'?'on':''}" aria-label="Stunde">${p2(h)}</button>:<button type="button" data-st="m" class="${st==='m'?'on':''}" aria-label="Minute">${p2(mi)}</button></div>
+  <p class="tpl">${st==='h'?'Stunde antippen':'Minute antippen'}</p>
+  <div class="dial" id="dial"><i class="hand"></i>${L.map(([v,a,o])=>{const r=o?40:26,x=50+r*Math.sin(a*Math.PI/180),y=50-r*Math.cos(a*Math.PI/180);return `<span data-v="${v}" class="${o?'':'inr'}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%">${p2(v)}</span>`}).join('')}</div>
+  <div class="row" style="justify-content:space-between"><div>${i.required?'':'<button type="button" class="lnk" data-clear>Leeren</button>'}</div><div class="row"><button type="button" data-x>Abbrechen</button><button type="button" class="pri" data-ok>OK</button></div></div>`;
+  const D=$('#dial');paint();
+  D.onpointerdown=e=>{e.preventDefault();D.setPointerCapture(e.pointerId);at(e);D.onpointermove=at;D.onpointerup=ev=>{D.onpointermove=null;D.onpointerup=null;at(ev);if(st==='h'){st='m';face()}else pkSet(i,`${p2(h)}:${p2(mi)}`)}}};
+ const paint=()=>{const inner=st==='h'&&(h===0||h>12),hand=$('#dial .hand');hand.style.height=(st==='h'?(inner?26:40):40)+'%';hand.style.transform=`rotate(${st==='h'?(h%12)*30:mi*6}deg)`;
+  const sel=st==='h'?h:mi;$$('#dial span').forEach(s=>s.classList.toggle('sel',+s.dataset.v===sel));$('#pkD [data-st=h]').textContent=p2(h);$('#pkD [data-st=m]').textContent=p2(mi)};
+ const at=e=>{const r=$('#dial').getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,dist=Math.hypot(dx,dy)/(r.width/2);let a=Math.atan2(dx,-dy)*180/Math.PI;if(a<0)a+=360;
+  if(st==='h'){const k=Math.round(a/30)%12;h=dist<0.66?(k?k+12:0):(k||12)}else mi=Math.round(a/6)%60;paint()};
+ PKD.onclick=e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+  if(D.st){st=D.st;face()}else if('ok' in D)pkSet(i,`${p2(h)}:${p2(mi)}`);else if('clear' in D)pkSet(i,'');else if('x' in D)PKD.close()};
+ face();PKD.showModal()}
 odStatus();fixNumbers();if(!odGet())attFlush(null).catch(()=>{});odRedirect().then(()=>odSync());
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

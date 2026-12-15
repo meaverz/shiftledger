@@ -9,10 +9,11 @@ Die App läuft im Browser, auch offline, und lässt sich auf Handy und PC wie ei
 ## Funktionen
 
 - **Start**: Überblick über das laufende Jahr, Fahrten, die noch bestätigt werden müssen, anstehende Aufträge und offene Rechnungen
-- **Auftrag**: Rechner für 8-, 12- und 24-Stunden-Schichten, wahlweise mit Stundensatz, Preis pro Schicht oder Festpreis. Er zeigt sofort Honorar, Fahrtkosten, Gewinn, Steuerrücklage und deinen Stundenlohn inklusive Fahrzeit
+- **Auftrag**: Rechner für deine Schichten, wahlweise mit Stundensatz, Preis pro Schicht oder Festpreis. Er zeigt sofort Honorar, Fahrtkosten, Gewinn, Steuerrücklage und deinen Stundenlohn inklusive Fahrzeit
   - *Auftrag anlegen*: Die Fahrten landen als „geplant“ im Fahrtenbuch
-  - *Beginn und Ende*: Jede Schicht hat eine Start- und Endzeit. Bei mehreren Schichten gelten erst einmal für alle dieselben Zeiten, du kannst aber jede einzeln ändern. Dauert eine Schicht länger als 8, 12 oder 24 Stunden, rechnet die App die Überstunden aus und vergütet sie mit deinem Überstundensatz. Ohne eigenen Satz nimmt sie den Stundensatz bzw. Schichtpreis geteilt durch die Stunden. Bei Festpreis werden Überstunden nur mit eingetragenem Satz bezahlt
-  - *Zeiten nachtragen*: Über „Zeiten“ in der Auftragsliste trägst du nach dem Dienst die tatsächlichen Zeiten ein. Betrag, geplante Fahrten und die spätere Rechnung passen sich an
+  - *Schichtbeginn und Schichtende*: Statt einer festen Schichtart wählst du Uhrzeiten, die Dauer rechnet die App selbst aus. Endet die Schicht vor dem Beginn, zählt das Ende als Folgetag (07:00 bis 07:00 = 24 h). Bei mehreren Schichten gelten erst einmal für alle dieselben Zeiten, du kannst aber jede einzeln ändern
+  - *Zeiten nachtragen*: Über „Zeiten“ in der Auftragsliste trägst du nach dem Dienst die tatsächlichen Zeiten ein. Was länger dauert als geplant, zählt als Überstunden und wird mit deinem Überstundensatz bezahlt. Ohne eigenen Satz nimmt die App den Stundensatz bzw. Schichtpreis geteilt durch die geplanten Stunden, bei Festpreis gibt es Überstunden nur mit Satz. Betrag, geplante Fahrten und die spätere Rechnung passen sich an
+  - *Kalender und Uhr*: Datum und Uhrzeit wählst du durch Antippen, im Kalender bzw. auf einer Uhr erst die Stunde, dann die Minute. Am PC kannst du auch weiterhin tippen
   - *Simulation*: Durchrechnen, ob sich ein Auftrag lohnt. Es wird nichts gespeichert, die Seite ist dabei rot eingefärbt
   - *Strecke automatisch*: Gib eine Postleitzahl oder einen Ort ein, dann rechnet die App die Strecke zum ungünstigsten Punkt dieses Gebiets aus (Worst Case). Voraussetzung: Deine Startadresse ist in den Einstellungen eingetragen. Eigene km-Angaben werden nicht überschrieben
 - **Fahrtenbuch**: Fahrten bestätigen, bearbeiten und nachtragen. Erst bestätigte Fahrten zählen als Ausgabe
