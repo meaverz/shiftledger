@@ -11,6 +11,8 @@ Die App läuft im Browser, auch offline, und lässt sich auf Handy und PC wie ei
 - **Start**: Überblick über das laufende Jahr, Fahrten, die noch bestätigt werden müssen, anstehende Aufträge und offene Rechnungen
 - **Auftrag**: Rechner für 8-, 12- und 24-Stunden-Schichten, wahlweise mit Stundensatz, Preis pro Schicht oder Festpreis. Er zeigt sofort Honorar, Fahrtkosten, Gewinn, Steuerrücklage und deinen Stundenlohn inklusive Fahrzeit
   - *Auftrag anlegen*: Die Fahrten landen als „geplant“ im Fahrtenbuch
+  - *Beginn und Ende*: Jede Schicht hat eine Start- und Endzeit. Bei mehreren Schichten gelten erst einmal für alle dieselben Zeiten, du kannst aber jede einzeln ändern. Dauert eine Schicht länger als 8, 12 oder 24 Stunden, rechnet die App die Überstunden aus und vergütet sie mit deinem Überstundensatz. Ohne eigenen Satz nimmt sie den Stundensatz bzw. Schichtpreis geteilt durch die Stunden. Bei Festpreis werden Überstunden nur mit eingetragenem Satz bezahlt
+  - *Zeiten nachtragen*: Über „Zeiten“ in der Auftragsliste trägst du nach dem Dienst die tatsächlichen Zeiten ein. Betrag, geplante Fahrten und die spätere Rechnung passen sich an
   - *Simulation*: Durchrechnen, ob sich ein Auftrag lohnt. Es wird nichts gespeichert, die Seite ist dabei rot eingefärbt
   - *Strecke automatisch*: Gib eine Postleitzahl oder einen Ort ein, dann rechnet die App die Strecke zum ungünstigsten Punkt dieses Gebiets aus (Worst Case). Voraussetzung: Deine Startadresse ist in den Einstellungen eingetragen. Eigene km-Angaben werden nicht überschrieben
 - **Fahrtenbuch**: Fahrten bestätigen, bearbeiten und nachtragen. Erst bestätigte Fahrten zählen als Ausgabe

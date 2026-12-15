@@ -77,7 +77,9 @@ dl.sum dt,dl.sum dd{padding:7px 0;border-bottom:1px solid var(--line);margin:0}
 dl.sum dd{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 dl.sum .tot{font-weight:800;border-bottom:2px solid var(--ink)}
 .note{font-size:13px;color:var(--mute)}
-#dates{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:6px}
+#dates{display:grid;gap:8px;margin-top:6px}
+.shr{display:grid;grid-template-columns:5.2em minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 4.2em;gap:6px;align-items:center}.shr input{margin:0;padding:8px 6px}.shr .note{font-size:13px}.shr .ot{color:var(--red);font-weight:700}
+@media(max-width:600px){.shr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 3.6em}.shr>span:first-child{grid-column:1/-1}.shr input[type=date]{grid-column:1/-1}}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 6px}
 td{border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:middle}
@@ -165,6 +167,12 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 <div class="seg" role="group" aria-label="Vergütung" id="jPay" style="margin-top:4px"><button type="button" data-p="h" aria-pressed="true">Pro Stunde</button><button type="button" data-p="s" aria-pressed="false">Pro Schicht</button><button type="button" data-p="f" aria-pressed="false">Festpreis</button></div>
 </div>
 <div class="grid g3">
+<label>Beginn<input id="jFrom" type="time"></label>
+<label>Ende<input id="jTo" type="time"></label>
+<label>Überstunden €/h<input id="jOt" type="number" step="0.5" min="0" inputmode="decimal"></label>
+</div>
+<p class="note" id="jDur" style="margin:-4px 0 0"></p>
+<div class="grid g3">
 <label>Anzahl Schichten<input id="jCount" type="number" min="1" max="60" inputmode="numeric"></label>
 <label><span id="jRateL">Stundensatz €</span><input id="jRate" type="number" step="0.5" min="0" inputmode="decimal"></label>
 <label>Strecke einfach km<input id="jKm" type="number" step="1" min="0" inputmode="decimal"></label>
@@ -180,7 +188,7 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 </div>
 <div class="realonly">
 <label>Erster Dienst<input id="jStart" type="date"></label>
-<div class="note" style="margin-top:10px">Termine der Schichten (anpassbar)</div>
+<div class="note" style="margin-top:10px">Termine und Zeiten der Schichten. Alle starten mit Beginn und Ende von oben, du kannst jede Schicht einzeln ändern.</div>
 <div id="dates"></div>
 </div>
 <label>Notiz<input id="jNote" placeholder="optional"></label>
@@ -377,23 +385,46 @@ $('#mReal').onclick=()=>setMode(false);$('#simOff').onclick=()=>{resetJob();show
 function showJobs(edit,mode){jView=edit?'edit':'list';$('#jListV').hidden=edit;$('#jEditV').hidden=!edit;setMode(edit?mode:sim);scrollTo(0,0);if(edit)$('#jClient').focus({preventScroll:true})}
 $('#jNew').onclick=()=>showJobs(true,false);$('#jNewSim').onclick=()=>showJobs(true,true);
 $('#jBack').onclick=()=>{resetJob();showJobs(false)};$('#mSim').onclick=()=>setMode(true);
-$('#jType').onclick=e=>{const b=e.target.closest('button');if(!b)return;jType=+b.dataset.t;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed',x===b));ratePh();buildDates();calc()};
-function buildDates(){const n=Math.min(60,Math.max(0,Math.round(val('#jCount'))));const st=$('#jStart').value;if(!st||!n){$('#dates').innerHTML='';return}const old=$$('#dates input').map(i=>i.value);const step=jType===24?2:1;
-$('#dates').innerHTML=Array.from({length:n},(_,i)=>`<input type="date" aria-label="Schicht ${i+1}" value="${esc(old[i]&&i<old.length-0&&!dirtyStart?old[i]:addDays(st,i*step))}">`).join('');dirtyStart=false}
+$('#jType').onclick=e=>{const b=e.target.closest('button');if(!b)return;jType=+b.dataset.t;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(!$('#jFrom').value)$('#jFrom').value='07:00';$('#jTo').value=addT($('#jFrom').value,jType);syncTimes();ratePh();buildDates();calc()};
+const tMin=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+(m||0)};
+const addT=(t,h)=>{const m=(tMin(t)+Math.round(h*60))%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+/* Ende vor Beginn = Folgetag; bei 24-h-Diensten zählt ein Ende kurz nach Beginn als übernächster Morgen (Überstunden) */
+const hDiff=(a,b,T=0)=>{if(!a||!b)return 0;let d=tMin(b)-tMin(a);if(d<=0)d+=1440;if(T&&d<T*30)d+=1440;return d/60};
+const hFmt=h=>num(h,2)+' h';
+/* Vergütung inkl. Überstunden: hs = Stunden je Schicht, T = Sollstunden je Schicht */
+function payCalc(pay,rate,ot,T,hs){const n=hs.length,hours=hs.reduce((a,b)=>a+b,0),otH=hs.reduce((a,h)=>a+Math.max(0,h-T),0),regH=hours-otH;
+ const otRate=ot!=null&&ot!==''?+ot:pay==='h'?rate:pay==='s'&&T?rate/T:0;
+ const base=pay==='h'?regH*rate:pay==='s'?n*rate:(n?rate:0),otAmt=otH*otRate;
+ return {n,hours,otH,regH,otRate,otDef:!(ot!=null&&ot!==''),base,otAmt,pay:base+otAmt}}
+const jobShifts=j=>j.shifts&&j.shifts.length?j.shifts.map(x=>({...x,h:x.s&&x.e?hDiff(x.s,x.e,+j.type):+j.type})):j.dates.map(d=>({d,s:'',e:'',h:+j.type}));
+const jobPay=(j,sh=jobShifts(j))=>payCalc(j.pay||'h',+j.rate||0,j.otRate,+j.type,sh.map(x=>x.h));
+const jobTimes=j=>jobShifts(j).map(x=>de(x.d).slice(0,6)+(x.s?` ${x.s}–${x.e}`:'')).join(', ');
+function syncTimes(){const f=$('#jFrom').value,t=$('#jTo').value;for(const r of $$('#dates .shr')){const [a,b]=r.querySelectorAll('input[type=time]');if(a.dataset.m!=='1')a.value=f;if(b.dataset.m!=='1')b.value=t}rowH()}
+function rowH(){for(const r of $$('#dates .shr')){const [a,b]=r.querySelectorAll('input[type=time]'),h=a.value&&b.value?hDiff(a.value,b.value,jType):0,o=h-jType,el=r.querySelector('.h');el.textContent=h?hFmt(h):'';el.className='note h'+(jType&&o>0.001?' ot':'');el.title=jType&&o>0.001?`${hFmt(o)} Überstunden`:''}
+ const d=hDiff($('#jFrom').value,$('#jTo').value,jType),o=d-jType;$('#jDur').textContent=d?`Dauer je Schicht: ${hFmt(d)}`+(jType&&Math.abs(o)>0.001?(o>0?` · ${hFmt(o)} Überstunden je Schicht`:` · ${hFmt(-o)} kürzer als ${jType} h`):''):''}
+$('#jFrom').addEventListener('input',()=>{if($('#jTo').dataset.m!=='1'&&jType&&$('#jFrom').value)$('#jTo').value=addT($('#jFrom').value,jType);syncTimes()});
+$('#jTo').addEventListener('input',()=>{$('#jTo').dataset.m='1';syncTimes()});
+$('#dates').addEventListener('input',e=>{if(e.target.type==='time')e.target.dataset.m='1';rowH()});
+function buildDates(){const n=Math.min(60,Math.max(0,Math.round(val('#jCount'))));const st=$('#jStart').value;if(!st||!n){$('#dates').innerHTML='';return}const old=$$('#dates input[type=date]').map(i=>i.value);const step=jType===24?2:1;
+const ot=$$('#dates .shr').map(r=>[...r.querySelectorAll('input[type=time]')].map(x=>x.dataset.m==='1'?x.value:null)),f=$('#jFrom').value,t=$('#jTo').value;
+$('#dates').innerHTML=Array.from({length:n},(_,i)=>{const o=ot[i]||[];return `<div class="shr"><span class="note">Schicht ${i+1}</span><input type="date" aria-label="Schicht ${i+1} Datum" value="${esc(old[i]&&!dirtyStart?old[i]:addDays(st,i*step))}"><input type="time" aria-label="Schicht ${i+1} Beginn" value="${esc(o[0]??f)}"${o[0]!=null?' data-m="1"':''}><input type="time" aria-label="Schicht ${i+1} Ende" value="${esc(o[1]??t)}"${o[1]!=null?' data-m="1"':''}><span class="note h"></span></div>`}).join('');dirtyStart=false;rowH()}
 let dirtyStart=false;
 $('#jStart').onchange=()=>{dirtyStart=true;buildDates()};
 $('#jCount').addEventListener('input',buildDates);
 $('#jf').addEventListener('input',calc);
-$('#jClient').addEventListener('change',()=>{const j=all('job').filter(j=>j.client===$('#jClient').value).sort((a,b)=>b.created.localeCompare(a.created))[0];if(j){$('#jAddr').value=j.addr||'';$('#jKm').value=j.km;$('#jKm').dataset.auto='0';$('#jReimb').value=j.reimb||0;setPay(j.pay||'h');$('#jRate').value=j.rate??'';calc()}});
+$('#jClient').addEventListener('change',()=>{const j=all('job').filter(j=>j.client===$('#jClient').value).sort((a,b)=>b.created.localeCompare(a.created))[0];if(j){$('#jAddr').value=j.addr||'';$('#jKm').value=j.km;$('#jKm').dataset.auto='0';$('#jReimb').value=j.reimb||0;setPay(j.pay||'h');$('#jRate').value=j.rate??'';$('#jOt').value=j.otRate??'';const f=(j.shifts||[])[0];if(f&&f.s){$('#jFrom').value=f.s;$('#jTo').value=f.e;$('#jTo').dataset.m=f.e===addT(f.s,+j.type)?'0':'1';syncTimes()}calc()}});
 
 function compute(){
  const s=S(),T=jType||0,n=T?Math.max(0,Math.round(val('#jCount'))):0,rate=$('#jRate').value===''?(T&&jPay==='h'?+s['rate'+T]||0:0):val('#jRate'),km=val('#jKm'),rt=$('#jRt').checked,per=$('#jPer').checked;
- const trips=n?(per?n:1):0,kmTrip=km*(rt?2:1),kmTot=kmTrip*trips,hours=T*n;
- const pay=jPay==='h'?hours*rate:jPay==='s'?n*rate:(n?rate:0),reim=kmTot*val('#jReimb'),rev=pay+reim,travel=kmTot*s.kmRate,other=val('#jOther'),cost=travel+other,profit=rev-cost;
+ const rows=!sim?$$('#dates .shr'):[],d=hDiff($('#jFrom').value,$('#jTo').value,T)||T;
+ const hs=rows.length===n&&n?rows.map(r=>{const [a,b]=r.querySelectorAll('input[type=time]');return a.value&&b.value?hDiff(a.value,b.value,T):d}):Array(n).fill(d);
+ const P=payCalc(jPay,rate,$('#jOt').value,T,hs),hours=P.hours;
+ const trips=n?(per?n:1):0,kmTrip=km*(rt?2:1),kmTot=kmTrip*trips;
+ const pay=P.pay,reim=kmTot*val('#jReimb'),rev=pay+reim,travel=kmTot*s.kmRate,other=val('#jOther'),cost=travel+other,profit=rev-cost;
  const drive=s.speed>0?kmTot/s.speed:0,eff=hours+drive>0?profit/(hours+drive):0;
  const y=+($('#jStart').value||today()).slice(0,4),before=yearBase(y),taxable=Math.max(0,Math.max(0,before+profit)-Math.max(0,before)),offset=profit>0?profit-taxable:0,tax=taxable*s.reserve/100;
  const vma=s.vma?n*(T===24?28:T===12?14:(km>0?14:0)):0;
- return {n,rate,km,rt,per,trips,kmTrip,kmTot,hours,pay,reim,rev,travel,other,cost,profit,drive,eff,tax,net:profit-tax,vma,target:s.target,kmRate:s.kmRate,pay:jPay,payAmt:pay,y,before,taxable,offset,reserve:s.reserve};
+ return {P,hs,n,rate,km,rt,per,trips,kmTrip,kmTot,hours,pay,reim,rev,travel,other,cost,profit,drive,eff,tax,net:profit-tax,vma,target:s.target,kmRate:s.kmRate,pay:jPay,payAmt:P.base,y,before,taxable,offset,reserve:s.reserve};
 }
 function calc(){
  const r=compute();
@@ -403,7 +434,8 @@ function calc(){
  if(!r.n){$('#rSplit').innerHTML='';$('#rSum').innerHTML='';return}
  const T=Math.max(r.rev,r.cost,1),w=x=>Math.max(0,x)/T*100;
  $('#rSplit').innerHTML=`<i class="in" style="width:${w(r.net)}%"></i><i style="width:${w(r.tax)}%;background:var(--mute)"></i><i class="out" style="width:${w(r.cost)}%"></i>`;
- const L=[[r.pay==='h'?`Honorar · ${r.n} × ${jType} h × ${eur(r.rate)}`:r.pay==='s'?`Honorar · ${r.n} Schichten × ${eur(r.rate)}`:`Honorar · Festpreis für ${r.n} Schichten`,eur(r.payAmt)]];
+ const L=[[r.pay==='h'?`Honorar · ${num(r.P.regH,2)} h × ${eur(r.rate)}`:r.pay==='s'?`Honorar · ${r.n} Schichten × ${eur(r.rate)}`:`Honorar · Festpreis für ${r.n} Schichten`,eur(r.payAmt)]];
+ if(r.P.otH>0.001)L.push(r.P.otRate?[`Überstunden · ${num(r.P.otH,2)} h × ${eur(r.P.otRate)}${r.P.otDef&&r.pay==='s'?' (Schichtpreis ÷ '+jType+' h)':''}`,eur(r.P.otAmt)]:[`Überstunden · ${num(r.P.otH,2)} h – ohne Satz nicht vergütet`,eur(0)]);
  if(r.reim)L.push([`Fahrtkostenerstattung`,eur(r.reim)]);
  L.push([`Fahrtkosten · ${num(r.kmTot)} km × ${eur(r.kmRate)}`,'− '+eur(r.travel)]);
  if(r.other)L.push(['Sonstige Kosten','− '+eur(r.other)]);
@@ -420,10 +452,11 @@ $('#jSave').onclick=()=>{
  if(!jType){toast('Bitte Schichtart wählen');return}
  if(!r.n){$('#jCount').focus();toast('Bitte Anzahl der Schichten eingeben');return}
  if(!$('#jStart').value){$('#jStart').focus();toast('Bitte ersten Dienst eintragen');return}
- const dates=$$('#dates input').map(i=>i.value).filter(Boolean).sort();
- if(!dates.length)dates.push(today());
+ const shifts=$$('#dates .shr').map(x=>{const [d,a,b]=x.querySelectorAll('input');return {d:d.value,s:a.value,e:b.value}}).filter(x=>x.d).sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s));
+ if(!shifts.length)shifts.push({d:today(),s:$('#jFrom').value,e:$('#jTo').value});
+ const dates=shifts.map(x=>x.d);
  const s=S(),id=nid();
- const job={kind:'job',id,client,addr:$('#jAddr').value.trim(),type:jType,count:r.n,rate:r.rate,pay:jPay,km:r.km,rt:r.rt,per:r.per,reimb:val('#jReimb'),other:r.other,dates,note:$('#jNote').value.trim(),total:r.rev,created:today()};
+ const job={kind:'job',id,client,addr:$('#jAddr').value.trim(),type:jType,count:r.n,rate:r.rate,pay:jPay,km:r.km,rt:r.rt,per:r.per,reimb:val('#jReimb'),other:r.other,dates,shifts,otRate:$('#jOt').value===''?null:val('#jOt'),hours:r.hours,ot:r.P.otH,note:$('#jNote').value.trim(),total:r.rev,created:today()};
  const to=client+(job.addr?', '+job.addr:''),purpose=`Auftrag ${client} – ${jType}-h-Schicht`;
  const trips=(r.per?dates:[dates[0]]).map(d=>({kind:'trip',id:nid(),date:d,from:s.home,to,purpose,km:r.kmTrip,status:'geplant',jobId:id}));
  const os=[job,...trips];
@@ -432,11 +465,11 @@ $('#jSave').onclick=()=>{
  toast(`Auftrag angelegt · ${trips.length} Fahrt${trips.length>1?'en':''} als geplant eingetragen`);
  resetJob();showJobs(false);
 };
-$('#simKeep').onclick=()=>{const r=compute();sims.push({label:`${$('#jClient').value||'Ohne Name'} · ${r.n} × ${jType} h · ${({h:eur(r.rate)+'/h',s:eur(r.rate)+'/Schicht',f:'Festpreis '+eur(r.rate)})[r.pay]} · ${num(r.km)} km`,r});renderSims()};
+$('#simKeep').onclick=()=>{const r=compute();sims.push({label:`${$('#jClient').value||'Ohne Name'} · ${r.n} × ${num(r.hs[0]||jType,2)} h · ${({h:eur(r.rate)+'/h',s:eur(r.rate)+'/Schicht',f:'Festpreis '+eur(r.rate)})[r.pay]} · ${num(r.km)} km`,r});renderSims()};
 function renderSims(){const el=$('#simList');el.style.display=sim&&sims.length?'flex':'none';const best=Math.max(...sims.map(s=>s.r.eff));
  el.innerHTML=`<h3>Vergleich</h3><table><thead><tr><th>Variante</th><th class="n">Gewinn</th><th class="n">€/h eff.</th><th></th></tr></thead><tbody>${sims.map((s,i)=>`<tr><td>${s.r.eff===best?'<b>':''}${esc(s.label)}${s.r.eff===best?'</b>':''}</td><td class="n">${eur(s.r.profit)}</td><td class="n">${eur(s.r.eff)}</td><td><button class="sm" data-rs="${i}" aria-label="Entfernen">✕</button></td></tr>`).join('')}</tbody></table>`}
 $('#simList').onclick=e=>{const b=e.target.closest('[data-rs]');if(b){sims.splice(+b.dataset.rs,1);renderSims()}};
-function resetJob(){$('#jf').reset();kmSeq++;$('#jKm').dataset.auto='1';kmInfo('');jType=0;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed','false'));setPay('h');$('#dates').innerHTML='';calc()}
+function resetJob(){$('#jf').reset();$('#jTo').dataset.m='0';$('#jDur').textContent='';kmSeq++;$('#jKm').dataset.auto='1';kmInfo('');jType=0;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed','false'));setPay('h');$('#dates').innerHTML='';calc()}
 $('#jReset').onclick=resetJob;
 
 /* ---------- Ableitungen ---------- */
@@ -485,13 +518,28 @@ function renderJobs(){
  const js=all('job').sort((a,b)=>b.dates[0].localeCompare(a.dates[0]));
  $('#jobT tbody').innerHTML=js.length?js.map(j=>{const inv=invOf(j.id),st=inv?(inv.paid?['bezahlt','ok']:['abgerechnet','']):['geplant','plan'];
  const nT=all('trip').filter(t=>t.jobId===j.id).length,nA=all('tx').filter(t=>t.jobId===j.id).length;
- return `<tr><td><b>${esc(j.client)}</b>${j.note?`<div class="note">${esc(j.note)}</div>`:''}<div class="note">${nT} ${nT===1?'Fahrt':'Fahrten'} · ${nA} ${nA===1?'Ausgabe':'Ausgaben'}</div></td><td>${de(j.dates[0])}${j.dates.length>1?' – '+de(j.dates[j.dates.length-1]):''}</td><td>${j.count} × ${j.type} h</td><td class="n">${eur(inv?invTotal(inv):j.total)}</td><td><span class="tag ${st[1]}">${st[0]}</span></td>
- <td><div class="acts">${inv?`<button class="sm" data-pdf="${esc(inv.id)}">PDF</button>`:`<button class="sm" data-mkinv="${esc(j.id)}">Rechnung</button>`}<button class="sm" data-djob="${esc(j.id)}">Löschen</button></div></td></tr>`}).join(''):`<tr><td colspan="6" class="empty">Noch keine Aufträge. Lege über „Neuer Auftrag“ den ersten an.</td></tr>`;
+ return `<tr><td><b>${esc(j.client)}</b>${j.note?`<div class="note">${esc(j.note)}</div>`:''}<div class="note">${nT} ${nT===1?'Fahrt':'Fahrten'} · ${nA} ${nA===1?'Ausgabe':'Ausgaben'}</div></td><td>${de(j.dates[0])}${j.dates.length>1?' – '+de(j.dates[j.dates.length-1]):''}</td><td>${j.count} × ${j.type} h${(()=>{const P=jobPay(j);return P.otH>0.001?`<div class="note">+ ${hFmt(P.otH)} Überstunden</div>`:Math.abs(P.hours-j.count*j.type)>0.001?`<div class="note">${hFmt(P.hours)} gesamt</div>`:''})()}</td><td class="n">${eur(inv?invTotal(inv):j.total)}</td><td><span class="tag ${st[1]}">${st[0]}</span></td>
+ <td><div class="acts">${inv?`<button class="sm" data-pdf="${esc(inv.id)}">PDF</button>`:`<button class="sm" data-mkinv="${esc(j.id)}">Rechnung</button>`}<button class="sm" data-tjob="${esc(j.id)}">Zeiten</button><button class="sm" data-djob="${esc(j.id)}">Löschen</button></div></td></tr>`}).join(''):`<tr><td colspan="6" class="empty">Noch keine Aufträge. Lege über „Neuer Auftrag“ den ersten an.</td></tr>`;
 }
 $('#jobT').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.mkinv)invFromJob(items.get(b.dataset.mkinv));
  if(b.dataset.pdf)pdf(items.get(b.dataset.pdf));
+ if(b.dataset.tjob)jobTimesDlg(b.dataset.tjob);
  if(b.dataset.djob)delJob(b.dataset.djob)};
+async function jobTimesDlg(id){const j=items.get(id);if(!j)return;const sh=jobShifts(j),T=+j.type;
+ const row=(x,i)=>`<div class="shr"><span class="note">Schicht ${i+1}</span><input type="date" aria-label="Schicht ${i+1} Datum" value="${esc(x.d)}" required><input type="time" aria-label="Schicht ${i+1} Beginn" value="${esc(x.s)}"><input type="time" aria-label="Schicht ${i+1} Ende" value="${esc(x.e)}"><span class="note h"></span></div>`;
+ const p=ask('Zeiten bearbeiten',`<span class="note" style="display:block;margin-bottom:10px">${esc(j.client)} · ${j.count} × ${T}-h-Schicht. Trage die tatsächlichen Zeiten ein, Überstunden werden automatisch berechnet.</span><span id="tjRows" style="display:grid;gap:8px">${sh.map(row).join('')}</span><span class="note" id="tjSum" style="display:block;margin-top:10px"></span>`,[['','Abbrechen'],['ok','Speichern','pri']]);
+ const read=()=>$$('#tjRows .shr').map(r=>{const [d,a,b]=r.querySelectorAll('input');return {d:d.value,s:a.value,e:b.value,h:a.value&&b.value?hDiff(a.value,b.value,T):T}});
+ const upd=()=>{const ns=read();$$('#tjRows .shr').forEach((r,i)=>{const h=ns[i].h,el=r.querySelector('.h');el.textContent=hFmt(h);el.className='note h'+(h-T>0.001?' ot':'')});
+  const P=jobPay(j,ns);$('#tjSum').textContent=`${hFmt(P.hours)} gesamt`+(P.otH>0.001?` · davon ${hFmt(P.otH)} Überstunden${P.otRate?' × '+eur(P.otRate):' (ohne Satz)'}`:'')+` · Honorar ${eur(P.pay)}`};
+ $('#tjRows').addEventListener('input',upd);upd();
+ if(await p!=='ok')return;
+ const ns=read().filter(x=>x.d).sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s));if(!ns.length)return;
+ const P=jobPay(j,ns),reim=(+j.km||0)*(j.rt?2:1)*(j.per?ns.length:1)*(+j.reimb||0);
+ const nj={...j,shifts:ns.map(({d,s,e})=>({d,s,e})),dates:ns.map(x=>x.d),hours:P.hours,ot:P.otH,total:P.pay+reim};
+ const os=[nj],od=j.dates;
+ for(const t of all('trip').filter(t=>t.jobId===id&&t.status==='geplant')){const i=od.indexOf(t.date);if(i>=0&&nj.dates[i]&&nj.dates[i]!==t.date)os.push({...t,date:nj.dates[i]})}
+ put(...os);toast(invOf(id)?'Zeiten gespeichert. Es gibt schon eine Rechnung – bitte dort anpassen.':`Zeiten gespeichert · neuer Betrag ${eur(nj.total)}`)}
 async function delJob(id){const j=items.get(id);if(!j)return;
  const tr=all('trip').filter(t=>t.jobId===id),tx=all('tx').filter(t=>t.jobId===id),inv=all('inv').filter(i=>i.jobId===id);
  if(!tr.length&&!tx.length&&!inv.length)return drop([id],'Auftrag gelöscht');
@@ -593,8 +641,9 @@ const newNo=()=>nextNo('RE',today());
  F.date.addEventListener('change',()=>{const y=(F.date.value||'').slice(0,4);if(y&&(F.no.dataset.auto==='1'||(F.no.value.match(/\d{4}/)||[''])[0]!==y)){F.no.value=nextNo('RE',F.date.value);F.no.dataset.auto='1'}chk()});
  F.no.addEventListener('input',()=>{F.no.dataset.auto='0';chk()});var invChk=chk}
 function invFromJob(j){const s=S(),last=j.dates[j.dates.length-1];
- const dd=`${j.type}-Stunden-Dienst Rettungsdienst (${j.dates.map(de).join(', ')})`,pm=j.pay||'h';
- const its=[pm==='h'?{desc:dd,qty:j.count*j.type,unit:'Std.',price:j.rate}:pm==='s'?{desc:dd,qty:j.count,unit:'Schicht',price:j.rate}:{desc:`${j.count} × ${dd}, Festpreis`,qty:1,unit:'pauschal',price:j.rate}];
+ const dd=`${j.type}-Stunden-Dienst Rettungsdienst (${jobTimes(j)})`,pm=j.pay||'h',P=jobPay(j),r2=x=>Math.round(x*100)/100;
+ const its=pm==='h'&&Math.abs(P.otRate-j.rate)<0.005?[{desc:dd,qty:r2(P.hours),unit:'Std.',price:j.rate}]:[pm==='h'?{desc:dd,qty:r2(P.regH),unit:'Std.',price:j.rate}:pm==='s'?{desc:dd,qty:j.count,unit:'Schicht',price:j.rate}:{desc:`${j.count} × ${dd}, Festpreis`,qty:1,unit:'pauschal',price:j.rate}];
+ if(P.otH>0.001&&P.otRate&&!(pm==='h'&&its.length===1&&its[0].qty===r2(P.hours)))its.push({desc:'Überstunden',qty:r2(P.otH),unit:'Std.',price:r2(P.otRate)});
  if(j.reimb)its.push({desc:'Fahrtkostenerstattung',qty:j.km*(j.rt?2:1)*(j.per?j.count:1),unit:'km',price:j.reimb});
  invDlg({kind:'inv',id:nid(),jobId:j.id,no:newNo(),date:today(),period:de(j.dates[0])+(j.dates.length>1?' – '+de(last):''),client:j.client,addr:j.addr,items:its,note:'',paid:false})}
 function renderInv(){
