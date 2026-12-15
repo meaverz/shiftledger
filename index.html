@@ -137,6 +137,12 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 </section>
 
 <section data-v="auftrag" id="auftragV">
+<div id="jListV">
+<div class="row" style="justify-content:space-between;margin-bottom:18px"><h2 style="margin:0">Aufträge</h2><div class="row"><button type="button" id="jNewSim">Simulation</button><button type="button" class="pri" id="jNew">Neuer Auftrag</button></div></div>
+<table class="stack" id="jobT"><thead><tr><th>Auftraggeber</th><th>Zeitraum</th><th>Schichten</th><th class="n">Betrag</th><th>Status</th><th></th></tr></thead><tbody></tbody></table>
+</div>
+<div id="jEditV" hidden>
+<button type="button" class="lnk" id="jBack" style="padding-left:0;margin-bottom:6px">← Zurück zur Auftragsübersicht</button>
 <div class="row" style="justify-content:space-between;margin-bottom:18px">
 <h2 style="margin:0">Auftrag berechnen</h2>
 <div class="seg" role="group" aria-label="Modus"><button type="button" id="mReal" aria-pressed="true">Auftrag anlegen</button><button type="button" id="mSim" aria-pressed="false">Simulation</button></div>
@@ -194,9 +200,7 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 <div id="simList" class="simonly" style="display:none;flex-direction:column"></div>
 </aside>
 </div>
-
-<h3>Angelegte Aufträge</h3>
-<table class="stack" id="jobT"><thead><tr><th>Auftraggeber</th><th>Zeitraum</th><th>Schichten</th><th class="n">Betrag</th><th>Status</th><th></th></tr></thead><tbody></tbody></table>
+</div>
 </section>
 
 <section data-v="fahrten">
@@ -319,7 +323,7 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 <script src="vendor/jspdf.umd.min.js"></script>
 <script>
 {
-let sim=false;const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let sim=false,jView='list';const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EUR=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur=n=>EUR.format(+n||0);
@@ -350,7 +354,7 @@ function toast(msg,undo){$('#toastT').textContent=msg;const b=$('#toastB');b.sty
 
 /* ---------- Routing ---------- */
 const VIEWS=['start','auftrag','fahrten','finanzen','rechnungen','einstellungen'];
-function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'start';document.body.classList.toggle('sim',sim&&v==='auftrag');$$('section[data-v]').forEach(s=>s.classList.toggle('on',s.dataset.v===v));$$('#menu a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.toggleAttribute('aria-current',on);if(on)$('#cur').textContent=a.textContent});menu(false)}
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'start';document.body.classList.toggle('sim',sim&&v==='auftrag'&&jView==='edit');$$('section[data-v]').forEach(s=>s.classList.toggle('on',s.dataset.v===v));$$('#menu a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.toggleAttribute('aria-current',on);if(on)$('#cur').textContent=a.textContent});menu(false)}
 function menu(open){$('#menu').hidden=!open;$('#menuB').setAttribute('aria-expanded',open);if(open)($('#menu a[aria-current]')||$('#menu a')).focus()}
 $('#menuB').onclick=e=>{e.stopPropagation();menu($('#menu').hidden)};
 $('#menu').onclick=e=>{if(e.target.closest('a'))menu(false)};
@@ -365,8 +369,11 @@ const ratePh=()=>{$('#jRate').placeholder=jPay==='h'&&jType?`${num(S()['rate'+jT
 function setPay(p){jPay=p;$$('#jPay button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.p===p));ratePh()}
 $('#jPay').onclick=e=>{const b=e.target.closest('button');if(!b)return;setPay(b.dataset.p);calc()};
 const val=id=>parseFloat($(id).value)||0;
-function setMode(s){sim=s;$('#auftragV').classList.toggle('simon',s);document.body.classList.toggle('sim',s&&location.hash.slice(1)==='auftrag');$('#mSim').setAttribute('aria-pressed',s);$('#mReal').setAttribute('aria-pressed',!s);$('#simList').style.display=s&&sims.length?'flex':'none';calc()}
-$('#mReal').onclick=()=>setMode(false);$('#simOff').onclick=()=>setMode(false);$('#mSim').onclick=()=>setMode(true);
+function setMode(s){sim=s;$('#auftragV').classList.toggle('simon',s);document.body.classList.toggle('sim',s&&jView==='edit'&&location.hash.slice(1)==='auftrag');$('#mSim').setAttribute('aria-pressed',s);$('#mReal').setAttribute('aria-pressed',!s);$('#simList').style.display=s&&sims.length?'flex':'none';calc()}
+$('#mReal').onclick=()=>setMode(false);$('#simOff').onclick=()=>{resetJob();showJobs(false)};
+function showJobs(edit,mode){jView=edit?'edit':'list';$('#jListV').hidden=edit;$('#jEditV').hidden=!edit;setMode(edit?mode:sim);scrollTo(0,0);if(edit)$('#jClient').focus({preventScroll:true})}
+$('#jNew').onclick=()=>showJobs(true,false);$('#jNewSim').onclick=()=>showJobs(true,true);
+$('#jBack').onclick=()=>{resetJob();showJobs(false)};$('#mSim').onclick=()=>setMode(true);
 $('#jType').onclick=e=>{const b=e.target.closest('button');if(!b)return;jType=+b.dataset.t;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed',x===b));ratePh();buildDates();calc()};
 function buildDates(){const n=Math.min(60,Math.max(0,Math.round(val('#jCount'))));const st=$('#jStart').value;if(!st||!n){$('#dates').innerHTML='';return}const old=$$('#dates input').map(i=>i.value);const step=jType===24?2:1;
 $('#dates').innerHTML=Array.from({length:n},(_,i)=>`<input type="date" aria-label="Schicht ${i+1}" value="${esc(old[i]&&i<old.length-0&&!dirtyStart?old[i]:addDays(st,i*step))}">`).join('');dirtyStart=false}
@@ -420,7 +427,7 @@ $('#jSave').onclick=()=>{
  if(r.other){const t={kind:'tx',id:nid(),date:dates[0],type:'out',amount:r.other,cat:ECATS[8],label:'Sonstige Kosten '+client,jobId:id};t.no=nextNo('AG',t.date);os.push(t,...noHw([t]))}
  put(...os);
  toast(`Auftrag angelegt · ${trips.length} Fahrt${trips.length>1?'en':''} als geplant eingetragen`);
- resetJob();
+ resetJob();showJobs(false);
 };
 $('#simKeep').onclick=()=>{const r=compute();sims.push({label:`${$('#jClient').value||'Ohne Name'} · ${r.n} × ${jType} h · ${({h:eur(r.rate)+'/h',s:eur(r.rate)+'/Schicht',f:'Festpreis '+eur(r.rate)})[r.pay]} · ${num(r.km)} km`,r});renderSims()};
 function renderSims(){const el=$('#simList');el.style.display=sim&&sims.length?'flex':'none';const best=Math.max(...sims.map(s=>s.r.eff));
@@ -475,7 +482,7 @@ function renderJobs(){
  const js=all('job').sort((a,b)=>b.dates[0].localeCompare(a.dates[0]));
  $('#jobT tbody').innerHTML=js.length?js.map(j=>{const inv=invOf(j.id),st=inv?(inv.paid?['bezahlt','ok']:['abgerechnet','']):['geplant','plan'];
  return `<tr><td><b>${esc(j.client)}</b>${j.note?`<div class="note">${esc(j.note)}</div>`:''}</td><td>${de(j.dates[0])}${j.dates.length>1?' – '+de(j.dates[j.dates.length-1]):''}</td><td>${j.count} × ${j.type} h</td><td class="n">${eur(inv?invTotal(inv):j.total)}</td><td><span class="tag ${st[1]}">${st[0]}</span></td>
- <td><div class="acts">${inv?`<button class="sm" data-pdf="${esc(inv.id)}">PDF</button>`:`<button class="sm" data-mkinv="${esc(j.id)}">Rechnung</button>`}<button class="sm" data-djob="${esc(j.id)}">Löschen</button></div></td></tr>`}).join(''):`<tr><td colspan="6" class="empty">Noch keine Aufträge. Oben berechnen und „Auftrag anlegen“ wählen.</td></tr>`;
+ <td><div class="acts">${inv?`<button class="sm" data-pdf="${esc(inv.id)}">PDF</button>`:`<button class="sm" data-mkinv="${esc(j.id)}">Rechnung</button>`}<button class="sm" data-djob="${esc(j.id)}">Löschen</button></div></td></tr>`}).join(''):`<tr><td colspan="6" class="empty">Noch keine Aufträge. Lege über „Neuer Auftrag“ den ersten an.</td></tr>`;
 }
 $('#jobT').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.mkinv)invFromJob(items.get(b.dataset.mkinv));
