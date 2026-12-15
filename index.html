@@ -39,6 +39,8 @@ h1 a{color:inherit;text-decoration:none}
 #sync.warn{color:var(--red);font-weight:700}
 @media(max-width:600px){#sync:not(.warn){display:none}}
 .static{display:flex;align-items:center;min-height:44px;margin-top:4px;padding:10px;border-radius:4px;background:var(--grey);color:var(--ink);font-weight:500}
+.attcur{display:block;margin-top:6px}
+#attD{width:min(900px,96vw)}#attB img{display:block;max-width:100%;margin-top:12px}#attB iframe{display:block;width:100%;height:70vh;border:1px solid var(--line);margin-top:12px;background:#fff}
 .resline{font-size:16px;margin:4px 0 0;padding:12px 0;border-bottom:1px solid var(--line)}
 main.wrap{padding-top:clamp(32px,5vw,48px);padding-bottom:80px}
 h2{padding-top:.08em}
@@ -256,9 +258,13 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 </div>
 <div class="grid g3">
 <label>Umsatzsteuer<select name="ust"><option value="k19">Kleinunternehmer (§ 19)</option><option value="frei">Steuerfrei</option><option value="19">19 % ausweisen</option></select></label>
-<label>Rechnungs-Präfix<input name="prefix"></label>
-<label>Nächste Nummer<input name="next" type="number" min="1"></label>
 </div>
+<div class="grid g3">
+<label>Kürzel eigene Rechnungen<input name="pRE" maxlength="8"></label>
+<label>Kürzel Ausgaben<input name="pAG" maxlength="8"></label>
+<label>Kürzel sonstige Einnahmen<input name="pEN" maxlength="8"></label>
+</div>
+<p class="note">Belegnummern werden automatisch fortlaufend vergeben, z. B. RE-2026-001 oder AG-2026-014. Die vier Ziffern sind immer das Jahr des Belegdatums, jede Nummer gibt es nur einmal.</p>
 <label>Steuerhinweis auf der Rechnung<input name="ustText"></label>
 <label>Zahlungsziel (Tage)<input name="due" type="number" min="0" style="max-width:200px"></label>
 <h3>Für die Berechnung</h3>
@@ -300,6 +306,7 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 </form></dialog>
 
 <div id="simBar" role="status"><span>SIMULATION – nichts wird gespeichert, nichts landet im Fahrtenbuch oder in den Finanzen.</span><button type="button" id="simOff">Simulation beenden</button></div>
+<dialog id="attD"><div class="row" style="justify-content:space-between"><h3 id="attT" style="margin:0"></h3><div class="row"><button type="button" id="attDl">Herunterladen</button><button type="button" class="pri" id="attX">Schließen</button></div></div><div id="attB"></div></dialog>
 <div id="toast" role="status"><span id="toastT"></span><button class="sm" id="toastB">Rückgängig</button></div>
 
 <script src="vendor/jspdf.umd.min.js"></script>
@@ -318,7 +325,7 @@ const de=s=>s?s.split('-').reverse().join('.'):'';
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 const UST={k19:'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.',frei:'Die Leistung ist von der Umsatzsteuer befreit.','19':''};
-const DEF={kind:'settings',id:'settings',name:'',addr:'',home:'',taxId:'',iban:'',bank:'',phone:'',email:'',ust:'k19',ustText:UST.k19,prefix:'RE-'+new Date().getFullYear()+'-',next:1,due:14,kmRate:0.30,speed:70,rate8:32,rate12:30,rate24:24,reserve:30,target:25,vma:true};
+const DEF={kind:'settings',id:'settings',name:'',addr:'',home:'',taxId:'',iban:'',bank:'',phone:'',email:'',ust:'k19',ustText:UST.k19,pRE:'RE',pAG:'AG',pEN:'EN',due:14,kmRate:0.30,speed:70,rate8:32,rate12:30,rate24:24,reserve:30,target:25,vma:true};
 
 /* ---------- Speicher ---------- */
 let items=new Map();
@@ -326,10 +333,10 @@ const LS='dienstbuch.v1';
 let dead={};
 try{for(const o of JSON.parse(localStorage.getItem(LS)||'[]'))items.set(o.id,o);dead=JSON.parse(localStorage.getItem(LS+'.del')||'{}')}catch{}
 const cache=(fromSync)=>{try{localStorage.setItem(LS,JSON.stringify([...items.values()]));localStorage.setItem(LS+'.del',JSON.stringify(dead))}catch{toast('Speichern fehlgeschlagen – Speicher voll oder gesperrt?')}if(!fromSync)odSchedule()};
-const S=()=>({...DEF,...(items.get('settings')||{})});
+const S=()=>{const st=items.get('settings')||{},o={...DEF,...st};if(!st.pRE&&st.prefix)o.pRE=String(st.prefix).replace(/[-_ ]*\d{4}[-_ ]*$/,'')||'RE';return o};
 const all=k=>[...items.values()].filter(o=>o.kind===k);
 function put(...os){const u=Date.now();for(const o of os){o.u=u;items.set(o.id,o);delete dead[o.id]}cache();render()}
-function drop(ids,msg){const old=ids.map(i=>items.get(i)).filter(Boolean);ids.forEach(i=>{items.delete(i);dead[i]=Date.now()});cache();render();toast(msg||'Gelöscht',()=>put(...old))}
+function drop(ids,msg){const old=ids.map(i=>items.get(i)).filter(Boolean);old.forEach(o=>o.att&&attQueueDel(o.att,o.id));ids.forEach(i=>{items.delete(i);dead[i]=Date.now()});cache();render();toast(msg||'Gelöscht',()=>put(...old))}
 
 let tTimer;
 function toast(msg,undo){$('#toastT').textContent=msg;const b=$('#toastB');b.style.display=undo?'':'none';b.onclick=()=>{undo();$('#toast').style.display='none'};$('#toast').style.display='flex';clearTimeout(tTimer);tTimer=setTimeout(()=>$('#toast').style.display='none',undo?7000:3500)}
@@ -403,7 +410,7 @@ $('#jSave').onclick=()=>{
  const to=client+(job.addr?', '+job.addr:''),purpose=`Auftrag ${client} – ${jType}-h-Schicht`;
  const trips=(r.per?dates:[dates[0]]).map(d=>({kind:'trip',id:nid(),date:d,from:s.home,to,purpose,km:r.kmTrip,status:'geplant',jobId:id}));
  const os=[job,...trips];
- if(r.other)os.push({kind:'tx',id:nid(),date:dates[0],type:'out',amount:r.other,cat:ECATS[8],label:'Sonstige Kosten '+client,jobId:id});
+ if(r.other){const t={kind:'tx',id:nid(),date:dates[0],type:'out',amount:r.other,cat:ECATS[8],label:'Sonstige Kosten '+client,jobId:id};t.no=nextNo('AG',t.date);os.push(t,...noHw([t]))}
  put(...os);
  toast(`Auftrag angelegt · ${trips.length} Fahrt${trips.length>1?'en':''} als geplant eingetragen`);
  resetJob();
@@ -421,10 +428,10 @@ const invTotal=i=>{const n=(i.items||[]).reduce((a,p)=>a+(+p.qty||0)*(+p.price||
 function recDates(r,y){const out=[];if(!r.start)return out;const[sy,sm,sd]=r.start.split('-').map(Number),st=Math.max(1,+r.every||1);for(let i=0;i<600;i++){const d=ymd(new Date(sy,sm-1+i*st,Math.min(sd,28)));if(+d.slice(0,4)>y||(r.end&&d>r.end))break;if(+d.slice(0,4)===y)out.push(d)}return out}
 function ledger(y){
  const s=S(),Y=String(y),rows=[];
- for(const t of all('tx'))rows.push({date:t.date,label:t.label,cat:t.type==='in'?'Einnahme':ecat(t.cat),amt:t.type==='in'?+t.amount:-t.amount,src:'Buchung',ref:t.id,plan:false});
+ for(const t of all('tx'))rows.push({no:t.no,att:t.att,date:t.date,label:t.label,cat:t.type==='in'?'Einnahme':ecat(t.cat),amt:t.type==='in'?+t.amount:-t.amount,src:'Buchung',ref:t.id,plan:false});
  for(const r of all('rec'))for(const d of recDates(r,y))rows.push({date:d,label:r.label,cat:ecat(r.cat),amt:-r.amount,src:'Wiederkehrend',ref:r.id,plan:d>today()});
  for(const t of all('trip'))rows.push({date:t.date,label:`Fahrt ${t.to||''} (${num(t.km)} km)`,cat:ECATS[8],amt:-t.km*s.kmRate,src:'Fahrtenbuch',ref:t.id,plan:t.status!=='bestaetigt'});
- for(const i of all('inv'))rows.push({date:i.paid?(i.paidDate||i.date):i.date,label:`Rechnung ${i.no} – ${i.client}`,cat:'Einnahme',amt:invTotal(i),src:'Rechnung',ref:i.id,plan:!i.paid});
+ for(const i of all('inv'))rows.push({no:i.no,date:i.paid?(i.paidDate||i.date):i.date,label:`Rechnung an ${i.client}`,cat:'Einnahme',amt:invTotal(i),src:'Rechnung',ref:i.id,plan:!i.paid});
  for(const j of all('job'))if(!invOf(j.id))rows.push({date:j.dates[j.dates.length-1],label:`Auftrag ${j.client} (noch ohne Rechnung)`,cat:'Einnahme',amt:+j.total,src:'Auftrag',ref:j.id,plan:true});
  return rows.filter(r=>r.date&&r.date.startsWith(Y)).sort((a,b)=>b.date.localeCompare(a.date));
 }
@@ -498,7 +505,7 @@ function renderFin(){
  const M=Array.from({length:12},(_,m)=>{const mm=y+'-'+p2(m+1),r=rows.filter(x=>x.date.startsWith(mm)),s=f=>Math.abs(r.filter(f).reduce((a,x)=>a+x.amt,0));return {i:s(x=>!x.plan&&x.amt>0),o:s(x=>!x.plan&&x.amt<0),pi:s(x=>x.plan&&x.amt>0),po:s(x=>x.plan&&x.amt<0)}});
  const mx=Math.max(1,...M.map(m=>Math.max(m.i+m.pi,m.o+m.po)));const w=v=>v/mx*100;
  $('#fMonths').innerHTML=M.map((m,i)=>`<div class="mo"><span>${MON[i]}</span><div class="bars"><div style="display:flex"><i class="in" style="width:${w(m.i)}%"></i><i class="pl" style="width:${w(m.pi)}%"></i></div><div style="display:flex"><i class="out" style="width:${w(m.o)}%"></i><i class="pl" style="width:${w(m.po)}%"></i></div></div><div class="v">${m.i||m.pi?'+'+num(m.i+m.pi):'·'}<br><span class="neg">${m.o||m.po?'−'+num(m.o+m.po):'·'}</span></div></div>`).join('');
- $('#fT tbody').innerHTML=rows.length?rows.map(r=>`<tr${r.plan?' style="color:var(--mute)"':''}><td>${de(r.date)}</td><td>${esc(r.label)}${r.plan?' <span class="tag plan">offen</span>':''}<div class="note">${esc(r.cat)}</div></td><td>${esc(r.src)}</td><td class="n ${r.amt<0?'neg':''}">${eur(r.amt)}</td><td><div class="acts">${r.src==='Buchung'?`<button class="sm" data-etx="${esc(r.ref)}">Bearbeiten</button><button class="sm" data-dtx="${esc(r.ref)}">Löschen</button>`:r.src==='Wiederkehrend'?'':`<a class="sm" href="${r.src==='Fahrtenbuch'?'#fahrten':r.src==='Rechnung'?'#rechnungen':'#auftrag'}" style="color:inherit">ansehen</a>`}</div></td></tr>`).join(''):`<tr><td colspan="5" class="empty">Noch keine Buchungen in ${y}.</td></tr>`;
+ $('#fT tbody').innerHTML=rows.length?rows.map(r=>`<tr${r.plan?' style="color:var(--mute)"':''}><td>${de(r.date)}</td><td>${r.no?`<b>${esc(r.no)}</b> · `:''}${esc(r.label)}${r.plan?' <span class="tag plan">offen</span>':''}<div class="note">${esc(r.cat)}</div></td><td>${esc(r.src)}</td><td class="n ${r.amt<0?'neg':''}">${eur(r.amt)}</td><td><div class="acts">${r.src==='Buchung'?`${r.att?`<button class="sm" data-att="${esc(r.ref)}">Beleg</button>`:''}<button class="sm" data-etx="${esc(r.ref)}">Bearbeiten</button><button class="sm" data-dtx="${esc(r.ref)}">Löschen</button>`:r.src==='Wiederkehrend'?'':`<a class="sm" href="${r.src==='Fahrtenbuch'?'#fahrten':r.src==='Rechnung'?'#rechnungen':'#auftrag'}" style="color:inherit">ansehen</a>`}</div></td></tr>`).join(''):`<tr><td colspan="5" class="empty">Noch keine Buchungen in ${y}.</td></tr>`;
  const rs=all('rec');
  $('#recL').innerHTML=rs.length?`<table><tbody>${rs.map(r=>`<tr><td><b>${esc(r.label)}</b><div class="note">${esc(({1:'monatlich',3:'vierteljährlich',6:'halbjährlich',12:'jährlich'})[r.every]||'')} ab ${de(r.start)}${r.end?' bis '+de(r.end):''}</div></td><td class="n">${eur(r.amount)}<div class="note">${eur(r.amount*recDates(r,y).length)} in ${y}</div></td><td><div class="acts"><button class="sm" data-erec="${esc(r.id)}">Bearbeiten</button><button class="sm" data-drec="${esc(r.id)}" aria-label="Löschen">✕</button></div></td></tr>`).join('')}</tbody></table>`:'<p class="empty">Noch keine, z. B. Versicherung, Handy, Fortbildungs-Abo.</p>';
  const cats={};for(const r of rows)if(r.amt<0&&!r.plan)cats[r.cat]=(cats[r.cat]||0)-r.amt;
@@ -510,25 +517,34 @@ const ECATS=['Waren, Rohstoffe & bezogene Leistungen','Arbeitsmittel / geringwer
 const OLDCAT={Fahrzeug:ECATS[8],Fahrtkosten:ECATS[8],Versicherung:ECATS[3],Arbeitskleidung:ECATS[1],Fortbildung:ECATS[6],'Telefon & Internet':ECATS[4],'Büro':ECATS[4],Steuerberatung:ECATS[7]};
 const ecat=c=>ECATS.includes(c)?c:OLDCAT[c]||ECATS[10];
 const CATO=ECATS.map(c=>[c,c]);
-const TXF=[{k:'type',l:'Einnahme oder Ausgabe?',t:'select',r:1,ph:'Bitte wählen',o:[['in','Einnahme'],['out','Ausgabe']]},{k:'date',l:'Datum',t:'date',r:1},{k:'label',l:'Beschreibung',r:1},{k:'amount',l:'Betrag €',t:'number',r:1},{k:'cat',l:'Kategorie',t:'select',r:1,o:CATO,when:['type','out']},{k:'_in',l:'Kategorie',t:'static',text:'Einnahme',when:['type','in']}];
-const txDlg=t=>form(t?'Buchung bearbeiten':'Neue Buchung',TXF,t?{...t,cat:t.type==='in'?'Einnahme':ecat(t.cat)}:{kind:'tx',id:nid(),date:today(),type:'',amount:'',cat:ECATS[0]},o=>{if(o.type==='in')o.cat='Einnahme';put(o)});
+const TXF=[{k:'type',l:'Einnahme oder Ausgabe?',t:'select',r:1,ph:'Bitte wählen',o:[['in','Einnahme'],['out','Ausgabe']]},{k:'date',l:'Datum',t:'date',r:1},{k:'no',l:'Belegnummer',r:1},{k:'label',l:'Beschreibung',r:1},{k:'amount',l:'Betrag €',t:'number',r:1},{k:'cat',l:'Kategorie',t:'select',r:1,o:CATO,when:['type','out']},{k:'_in',l:'Kategorie',t:'static',text:'Einnahme',when:['type','in']},{k:'att',l:'Beleg (Rechnung als PDF oder Foto)',t:'file',when:['type','out']}];
+const txDlg=t=>form(t?'Buchung bearbeiten':'Neue Buchung',TXF,t?{...t,cat:t.type==='in'?'Einnahme':ecat(t.cat)}:{kind:'tx',id:nid(),date:today(),type:'',amount:'',cat:ECATS[0]},async o=>{
+ const old=o.att,file=o.type==='out'?o._att:null,rm=o._attRm||o.type==='in';delete o._att;delete o._attRm;if(o.type==='in')o.cat='Einnahme';
+ if(file){try{o.att=await attStore(file,o)}catch(e){toast('Beleg konnte nicht gespeichert werden: '+(e.message||e))}}else if(rm)delete o.att;
+ if(old&&o.att?.id!==old.id)attQueueDel(old,o.id);
+ const clash=noCheck(o.no,o.date,o.id);if(clash){o.no=nextNo(o.type==='in'?'EN':'AG',o.date);toast(clash+' Neue Nummer: '+o.no)}
+ put(o,...noHw([o]))},(F,obj)=>{const no=F.no;no.placeholder='wird automatisch vergeben';no.dataset.auto=obj.no?'0':'1';
+ const k=()=>F.type.value==='in'?'EN':'AG',chk=()=>no.setCustomValidity(F.type.value?noCheck(no.value,F.date.value,obj.id):'');
+ const sug=()=>{if(!F.type.value)return chk();const y=(F.date.value||today()).slice(0,4),other=pfx(k()==='EN'?'AG':'EN')+'-';
+  if(no.dataset.auto==='1'||(no.value.match(/\d{4}/)||[''])[0]!==y||no.value.startsWith(other)){no.value=nextNo(k(),F.date.value);no.dataset.auto='1'}chk()};
+ F.type.addEventListener('change',sug);F.date.addEventListener('change',sug);no.addEventListener('input',()=>{no.dataset.auto='0';chk()});sug()});
 $('#fAdd').onclick=()=>txDlg();
 const RECF=[{k:'label',l:'Bezeichnung',r:1},{k:'amount',l:'Betrag €',t:'number',r:1},{k:'every',l:'Intervall',t:'select',o:[['1','monatlich'],['3','vierteljährlich'],['6','halbjährlich'],['12','jährlich']]},{k:'start',l:'Erste Fälligkeit',t:'date',r:1},{k:'end',l:'Endet am (optional)',t:'date'},{k:'cat',l:'Kategorie',t:'select',o:CATO}];
 const recDlg=r=>form(r?'Wiederkehrende Ausgabe':'Neue wiederkehrende Ausgabe',RECF,r?{...r,cat:ecat(r.cat)}:{kind:'rec',id:nid(),every:'1',start:today().slice(0,8)+'01',amount:'',cat:ECATS[3]},o=>put(o));
 $('#recAdd').onclick=()=>recDlg();
 $('section[data-v=finanzen]').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.etx)txDlg(items.get(d.etx));if(d.dtx)drop([d.dtx],'Buchung gelöscht');if(d.erec)recDlg(items.get(d.erec));if(d.drec)drop([d.drec],'Wiederkehrende Ausgabe gelöscht')});
+ if(d.att)attView(items.get(d.att)?.att);if(d.etx)txDlg(items.get(d.etx));if(d.dtx)drop([d.dtx],'Buchung gelöscht');if(d.erec)recDlg(items.get(d.erec));if(d.drec)drop([d.drec],'Wiederkehrende Ausgabe gelöscht')});
 $('#fCsv').onclick=()=>{const y=$('#fYear').value,rows=ledger(+y);const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
- const csv='﻿Datum;Beschreibung;Kategorie;Quelle;Status;Betrag\n'+rows.map(r=>[de(r.date),q(r.label),q(r.cat),r.src,r.plan?'offen':'gebucht',r.amt.toFixed(2).replace('.',',')].join(';')).join('\n');save(`Finanzen_${y}.csv`,csv)};
+ const csv='﻿Datum;Belegnr.;Beschreibung;Kategorie;Quelle;Status;Betrag;Beleg\n'+rows.map(r=>[de(r.date),q(r.no||''),q(r.label),q(r.cat),r.src,r.plan?'offen':'gebucht',r.amt.toFixed(2).replace('.',','),r.att?q(r.att.file):''].join(';')).join('\n');save(`Finanzen_${y}.csv`,csv)};
 
 /* ---------- Dialog ---------- */
-let dlgCb=null,dlgFields=[],dlgObj=null;
-function form(title,fields,obj,cb){dlgCb=cb;dlgFields=fields;dlgObj=obj;$('#dlgT').textContent=title;
- $('#dlgB').innerHTML=fields.map(f=>`<label${f.when?` data-wk="${f.when[0]}" data-wv="${f.when[1]}"`:''}>${esc(f.l)}${f.t==='static'?`<span class="static">${esc(f.text)}</span>`:f.t==='select'?`<select name="${f.k}"${f.r?' required':''}>${f.ph?`<option value="">${esc(f.ph)}</option>`:''}${f.o.map(([v,l])=>`<option value="${esc(v)}"${String(obj[f.k])===v?' selected':''}>${esc(l)}</option>`).join('')}</select>`:`<input name="${f.k}" type="${f.t||'text'}"${f.t==='number'?' step="any" inputmode="decimal"':''} value="${esc(obj[f.k])}"${f.r?' required':''}>`}</label>`).join('');
+let dlgCb=null,dlgFields=[],dlgObj=null,dlgAttRm=false;
+function form(title,fields,obj,cb,setup){dlgCb=cb;dlgFields=fields;dlgObj=obj;dlgAttRm=false;$('#dlgT').textContent=title;
+ $('#dlgB').innerHTML=fields.map(f=>`<label${f.when?` data-wk="${f.when[0]}" data-wv="${f.when[1]}"`:''}>${esc(f.l)}${f.t==='static'?`<span class="static">${esc(f.text)}</span>`:f.t==='file'?`<input type="file" name="${f.k}" accept="application/pdf,image/*">${obj[f.k]?`<span class="note attcur">Angehängt: ${esc(obj[f.k].name)} · <button type="button" class="lnk" data-attv>ansehen</button><button type="button" class="lnk" data-attrm>entfernen</button></span>`:''}`:f.t==='select'?`<select name="${f.k}"${f.r?' required':''}>${f.ph?`<option value="">${esc(f.ph)}</option>`:''}${f.o.map(([v,l])=>`<option value="${esc(v)}"${String(obj[f.k])===v?' selected':''}>${esc(l)}</option>`).join('')}</select>`:`<input name="${f.k}" type="${f.t||'text'}"${f.t==='number'?' step="any" inputmode="decimal"':''} value="${esc(obj[f.k])}"${f.r?' required':''}>`}</label>`).join('');
  const upd=()=>{const F=$('#dlgF').elements;for(const l of $$('#dlgB [data-wk]')){const on=F[l.dataset.wk]?.value===l.dataset.wv;l.hidden=!on;l.querySelectorAll('input,select').forEach(x=>x.disabled=!on)}};
- $('#dlgB').onchange=upd;upd();
+ $('#dlgB').onchange=upd;upd();if(setup)setup($('#dlgF').elements,obj);
  $('#dlg').returnValue='';$('#dlg').showModal()}
-$('#dlg').addEventListener('close',()=>{if($('#dlg').returnValue!=='ok')return;const F=$('#dlgF').elements,o={...dlgObj};for(const f of dlgFields){if(f.t==='static'||F[f.k]?.disabled)continue;const v=F[f.k].value;o[f.k]=f.t==='number'?parseFloat(v)||0:v.trim()}dlgCb(o)});
+$('#dlg').addEventListener('close',()=>{if($('#dlg').returnValue!=='ok')return;const F=$('#dlgF').elements,o={...dlgObj};o._attRm=dlgAttRm;for(const f of dlgFields){if(f.t==='static'||F[f.k]?.disabled)continue;if(f.t==='file'){o['_'+f.k]=F[f.k].files[0]||null;continue}const v=F[f.k].value;o[f.k]=f.t==='number'?parseFloat(v)||0:v.trim()}dlgCb(o)});
 
 /* ---------- Rechnungen ---------- */
 let invObj=null;
@@ -538,10 +554,13 @@ function invSum(){const s=S(),n=readPos().reduce((a,p)=>a+p.qty*p.price,0);$('#i
 $('#posAdd').onclick=()=>{$('#posT tbody').insertAdjacentHTML('beforeend',posRow());invSum()};
 $('#posT').addEventListener('click',e=>{if(e.target.closest('[data-rm]')){e.target.closest('tr').remove();invSum()}});
 $('#posT').addEventListener('input',invSum);
-function invDlg(inv){invObj=inv;const F=$('#invF').elements;for(const k of ['no','date','period','client','addr','note'])F[k].value=inv[k]||'';$('#posT tbody').innerHTML=(inv.items?.length?inv.items:[undefined]).map(posRow).join('');invSum();$('#invD').returnValue='';$('#invD').showModal()}
-$('#invD').addEventListener('close',()=>{if($('#invD').returnValue!=='ok')return;const F=$('#invF').elements,s=S(),o={...invObj};for(const k of ['no','date','period','client','addr','note'])o[k]=F[k].value.trim();o.items=readPos();o.ust=s.ust;const isNew=!items.has(o.id);const os=[o];
- if(isNew){const m=o.no.match(/(\d+)\s*$/);os.push({...s,next:m?Math.max(s.next,+m[1]+1):s.next+1})}put(...os);toast(isNew?'Rechnung gespeichert':'Rechnung aktualisiert')});
-const newNo=()=>{const s=S();return s.prefix+String(s.next).padStart(3,'0')};
+function invDlg(inv){invObj=inv;const F=$('#invF').elements;for(const k of ['no','date','period','client','addr','note'])F[k].value=inv[k]||'';$('#posT tbody').innerHTML=(inv.items?.length?inv.items:[undefined]).map(posRow).join('');F.no.dataset.auto=items.has(inv.id)?'0':'1';invChk();invSum();$('#invD').returnValue='';$('#invD').showModal()}
+$('#invD').addEventListener('close',()=>{if($('#invD').returnValue!=='ok')return;const F=$('#invF').elements,s=S(),o={...invObj};for(const k of ['no','date','period','client','addr','note'])o[k]=F[k].value.trim();o.items=readPos();o.ust=s.ust;const isNew=!items.has(o.id);
+ const clash=noCheck(o.no,o.date,o.id);if(clash){o.no=nextNo('RE',o.date);toast(clash+' Neue Nummer: '+o.no)}put(o,...noHw([o]));toast(isNew?'Rechnung gespeichert':'Rechnung aktualisiert')});
+const newNo=()=>nextNo('RE',today());
+{const F=$('#invF').elements,chk=()=>F.no.setCustomValidity(noCheck(F.no.value,F.date.value,invObj?.id));
+ F.date.addEventListener('change',()=>{const y=(F.date.value||'').slice(0,4);if(y&&(F.no.dataset.auto==='1'||(F.no.value.match(/\d{4}/)||[''])[0]!==y)){F.no.value=nextNo('RE',F.date.value);F.no.dataset.auto='1'}chk()});
+ F.no.addEventListener('input',()=>{F.no.dataset.auto='0';chk()});var invChk=chk}
 function invFromJob(j){const s=S(),last=j.dates[j.dates.length-1];
  const dd=`${j.type}-Stunden-Dienst Rettungsdienst (${j.dates.map(de).join(', ')})`,pm=j.pay||'h';
  const its=[pm==='h'?{desc:dd,qty:j.count*j.type,unit:'Std.',price:j.rate}:pm==='s'?{desc:dd,qty:j.count,unit:'Schicht',price:j.rate}:{desc:`${j.count} × ${dd}, Festpreis`,qty:1,unit:'pauschal',price:j.rate}];
@@ -601,7 +620,7 @@ $('#sf').addEventListener('input',e=>{const f=$('#sf'),s=S(),o={...s};for(const 
  if(e.target.name==='ust'&&(Object.values(UST).includes(s.ustText)||!s.ustText)){o.ustText=UST[o.ust];f.elements.ustText.value=o.ustText}
  items.set('settings',o);cache();calc();clearTimeout(sT);sT=setTimeout(()=>put(o),600)});
 $('#bExp').onclick=()=>save(`ShiftLedger_Backup_${today()}.json`,JSON.stringify([...items.values()],null,1));
-$('#bImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const a=JSON.parse(await f.text());if(!Array.isArray(a))throw 0;const ok=a.filter(o=>o&&typeof o.id==='string'&&['settings','job','trip','tx','rec','inv'].includes(o.kind));put(...ok);toast(`${ok.length} Einträge eingespielt`)}catch{toast('Datei konnte nicht gelesen werden')}e.target.value=''};
+$('#bImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const a=JSON.parse(await f.text());if(!Array.isArray(a))throw 0;const ok=a.filter(o=>o&&typeof o.id==='string'&&['settings','job','trip','tx','rec','inv','numbers'].includes(o.kind));put(...ok);toast(`${ok.length} Einträge eingespielt`)}catch{toast('Datei konnte nicht gelesen werden')}e.target.value=''};
 
 /* ---------- Start ---------- */
 calc();render();
@@ -667,7 +686,7 @@ function merge(remote){
  for(const id of ids){const l=items.get(id),r=rI.get(id),lu=l?(l.u||0):-1,ru=r?(r.u||0):-1,d=Math.max(dead[id]||0,rD[id]||0);
   const best=lu>=ru?l:r,bu=Math.max(lu,ru);
   if(best&&(bu>=d||!d))nI.set(id,best);else if(d)nD[id]=d}
- items=nI;dead=nD;cache(true);render();
+ items=nI;dead=nD;cache(true);render();fixNumbers();
 }
 function odStatus(){
  const el=$('#sync'),t=odGet();let txt,warn=false;
@@ -708,6 +727,7 @@ async function odSync(){
    if(!r.ok)throw new Error('Upload '+r.status);
    const j=await r.json();odPatch({etag:j.eTag,dirty:false});break;
   }
+  {const at=odGet()?.at;if(at&&!odNeed)await attFlush(at)}
   odErr='';if(!odNeed){const n=new Date();odLast=p2(n.getHours())+':'+p2(n.getMinutes())}
  }catch(e){odErr=e instanceof TypeError?'keine Verbindung':(e.message||'Fehler')}
  finally{odBusy=false;odStatus();if(odAgain){odAgain=false;odSchedule()}}
@@ -720,7 +740,74 @@ $('#odId').onchange=()=>{try{localStorage.setItem(ODC,$('#odId').value.trim())}c
 addEventListener('online',()=>odSync());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')odSync()});
 setInterval(()=>{if(document.visibilityState==='visible'&&!odBusy)odSync()},120000);
-odStatus();odRedirect().then(()=>odSync());
+
+/* ---------- Belegnummern ----------
+   Format: KÜRZEL-JJJJ-NNN, JJJJ = Jahr des Belegdatums. Nummern werden nie doppelt vergeben. */
+const PK={RE:'pRE',AG:'pAG',EN:'pEN'};
+const pfx=k=>String(S()[PK[k]]||k).trim()||k;
+const numbered=()=>[...all('tx'),...all('inv')];
+const hwGet=()=>(items.get('numbers')||{}).hw||{};
+function nextNo(k,date,extra=[]){const base=`${pfx(k)}-${(date||today()).slice(0,4)}-`;let m=hwGet()[base]||0;
+ for(const o of [...numbered(),...extra])if(o.no&&o.no.startsWith(base)){const n=parseInt(o.no.slice(base.length),10);if(n>m)m=n}
+ return base+String(m+1).padStart(3,'0')}
+function noHw(os){const hw={...hwGet()};let ch=false;for(const o of os){const m=o.no&&o.no.match(/^(.*?)(\d+)$/);if(m&&(hw[m[1]]||0)<+m[2]){hw[m[1]]=+m[2];ch=true}}return ch?[{kind:'numbers',id:'numbers',hw}]:[]}
+function noCheck(no,date,selfId){no=String(no||'').trim();if(!no)return 'Bitte eine Belegnummer angeben.';
+ const y=String(date||'').slice(0,4),d=(no.match(/\d{4}/)||[''])[0];
+ if(d!==y)return `Die ersten vier Ziffern der Nummer müssen das Jahr des Datums sein (${y}).`;
+ if(numbered().some(o=>o.id!==selfId&&o.no===no))return `Die Nummer ${no} ist schon vergeben.`;return ''}
+function fixNumbers(){
+ const list=numbered().sort((a,b)=>(a.kind==='inv'?0:1)-(b.kind==='inv'?0:1)||(a.u||0)-(b.u||0)||(a.id<b.id?-1:1));
+ const seen=new Set(),os=[],msgs=[];
+ for(const o of list){const y=(o.date||'').slice(0,4);
+  if(o.no&&!seen.has(o.no)&&(o.no.match(/\d{4}/)||[''])[0]===y){seen.add(o.no);continue}
+  if(o.no&&o.kind==='inv'&&!seen.has(o.no)){seen.add(o.no);continue}
+  const n={...o,no:nextNo(o.kind==='inv'?'RE':o.type==='in'?'EN':'AG',o.date,os)};if(o.no&&seen.has(o.no))msgs.push(`${o.no} → ${n.no}`);os.push(n);seen.add(n.no)}
+ if(os.length){put(...os,...noHw(os));if(msgs.length)toast('Doppelte Belegnummer geändert: '+msgs.join(', '))}}
+
+/* ---------- Belege (Anhänge an Ausgaben) ----------
+   Lokal in IndexedDB, mit OneDrive zusätzlich unter Apps/ShiftLedger/Belege/. */
+const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('shiftledger',1);r.onupgradeneeded=()=>r.result.createObjectStore('att');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+ const run=async(m,f)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction('att',m),rq=f(t.objectStore('att'));t.oncomplete=()=>res(rq.result);t.onerror=()=>rej(t.error)})};
+ return {get:k=>run('readonly',st=>st.get(k)),set:(k,v)=>run('readwrite',st=>st.put(v,k)),del:k=>run('readwrite',st=>st.delete(k))}})();
+const ODB='https://graph.microsoft.com/v1.0/me/drive/special/approot:/Belege/';
+const AQ='shiftledger.attq',aqGet=()=>{try{return JSON.parse(localStorage.getItem(AQ)||'[]')}catch{return []}},aqSet=a=>{try{localStorage.setItem(AQ,JSON.stringify(a))}catch{}};
+function attQ(e){aqSet([...aqGet(),e]);odSchedule()}
+const attQueueDel=(att,item)=>attQ({op:'del',id:att.id,file:att.file,item,at:Date.now()+15000});
+async function shrink(f){if(!/^image\/(jpeg|png|webp|heic|heif)$/.test(f.type))return f;
+ try{const bm=await createImageBitmap(f),k=Math.min(1,2200/Math.max(bm.width,bm.height));if(k===1&&f.size<1.5e6)return f;
+  const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+  return await new Promise(r=>c.toBlob(b=>r(b||f),'image/jpeg',0.85))}catch{return f}}
+const safeName=v=>String(v).normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^\w.\-]+/g,'_').replace(/_+/g,'_').slice(0,60);
+async function attStore(file,o){if(file.size>25e6)throw new Error('Datei größer als 25 MB');
+ const b=await shrink(file),ext=b.type==='application/pdf'?'pdf':b.type==='image/jpeg'?'jpg':((file.name.match(/\.(\w+)$/)||[])[1]||'bin').toLowerCase();
+ const id=nid(),name=(file.name.replace(/\.[^.]+$/,'')||'Beleg')+'.'+ext,remote=`${safeName(o.no||'Beleg')}_${safeName(o.label||'').slice(0,30)}_${id.slice(-5)}.${ext}`;
+ await idb.set(id,b);attQ({op:'up',id,file:remote});return {id,name,type:b.type||file.type,size:b.size,file:remote}}
+async function attFlush(at){const q=aqGet(),keep=[];let i=0;
+ try{for(;i<q.length;i++){const e=q[i];
+  if(e.op==='del'){if(e.at>Date.now()){keep.push(e);continue}if(items.get(e.item)?.att?.id===e.id)continue;
+   await idb.del(e.id).catch(()=>{});
+   if(!at){keep.push({...e,at:0});continue}
+   const r=await fetch(ODB+encodeURIComponent(e.file),{method:'DELETE',headers:{Authorization:'Bearer '+at}});if(!r.ok&&r.status!==404)throw new Error('Beleg löschen '+r.status)}
+  else{if(!at){keep.push(e);continue}const b=await idb.get(e.id);if(!b)continue;
+   const sr=await fetch(ODB+encodeURIComponent(e.file)+':/createUploadSession',{method:'POST',headers:{Authorization:'Bearer '+at,'Content-Type':'application/json'},body:JSON.stringify({item:{'@microsoft.graph.conflictBehavior':'replace'}})});
+   if(!sr.ok)throw new Error('Beleg '+sr.status);const {uploadUrl}=await sr.json();
+   const r=await fetch(uploadUrl,{method:'PUT',headers:{'Content-Range':`bytes 0-${b.size-1}/${b.size}`},body:b});if(!r.ok)throw new Error('Beleg-Upload '+r.status)}}}
+ catch(err){keep.push(...q.slice(i));throw err}
+ finally{const now=aqGet();aqSet([...keep,...now.slice(q.length)])}}
+$('#dlgB').addEventListener('click',e=>{if(e.target.closest('[data-attv]'))attView(dlgObj?.att);const rm=e.target.closest('[data-attrm]');if(rm){dlgAttRm=true;rm.closest('.attcur').hidden=true}});
+let attUrl=null;
+async function attView(att){if(!att)return;let b=await idb.get(att.id).catch(()=>null);
+ if(!b){const at=odGet()?await odAccess().catch(()=>null):null;
+  if(!at){toast(odGet()?'Beleg kann gerade nicht aus OneDrive geladen werden':'Beleg liegt nicht auf diesem Gerät – mit OneDrive verbinden');return}
+  try{const m=await fetch(ODB+encodeURIComponent(att.file),{headers:{Authorization:'Bearer '+at}});
+   if(m.status===404){toast('Beleg ist noch nicht in OneDrive – auf dem anderen Gerät die App einmal öffnen');return}if(!m.ok)throw 0;
+   const d=await fetch((await m.json())['@microsoft.graph.downloadUrl']);if(!d.ok)throw 0;b=await d.blob();await idb.set(att.id,b).catch(()=>{})}
+  catch{toast('Beleg konnte nicht geladen werden');return}}
+ if(attUrl)URL.revokeObjectURL(attUrl);attUrl=URL.createObjectURL(b);
+ $('#attB').innerHTML=String(att.type||b.type).startsWith('image/')?`<img src="${attUrl}" alt="Beleg">`:`<iframe src="${attUrl}" title="Beleg"></iframe>`;
+ $('#attT').textContent=att.name;$('#attDl').onclick=()=>save(att.name,b);$('#attD').showModal()}
+$('#attX').onclick=()=>$('#attD').close();
+odStatus();fixNumbers();if(!odGet())attFlush(null).catch(()=>{});odRedirect().then(()=>odSync());
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>

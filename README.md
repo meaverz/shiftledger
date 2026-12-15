@@ -13,8 +13,9 @@ Die App läuft im Browser, auch offline, und lässt sich auf Handy und PC wie ei
   - *Auftrag anlegen*: Die Fahrten landen als „geplant“ im Fahrtenbuch
   - *Simulation*: Durchrechnen, ob sich ein Auftrag lohnt. Es wird nichts gespeichert, die Seite ist dabei rot eingefärbt
 - **Fahrtenbuch**: Fahrten bestätigen, bearbeiten und nachtragen. Erst bestätigte Fahrten zählen als Ausgabe
-- **Finanzen**: Jahresübersicht nach Monaten und Kategorien, wiederkehrende Ausgaben (z. B. Versicherungen) und ein CSV-Export für den Steuerberater. Ausgaben werden nach den Kategorien der EÜR gebucht
+- **Finanzen**: Jahresübersicht nach Monaten und Kategorien, wiederkehrende Ausgaben (z. B. Versicherungen) und ein CSV-Export für den Steuerberater. Ausgaben werden nach den Kategorien der EÜR gebucht. An jede Ausgabe kannst du die Rechnung als PDF oder Foto anhängen
 - **Rechnungen**: Übersicht über Aufträge, die noch nicht abgerechnet sind. Daraus erstellst du die Rechnung, lädst sie als PDF herunter und markierst sie als bezahlt
+- **Belegnummern**: Jede Buchung und jede Rechnung bekommt automatisch eine fortlaufende Nummer, z. B. RE-2026-001 (eigene Rechnungen), AG-2026-014 (Ausgaben) oder EN-2026-002 (sonstige Einnahmen). Die vier Ziffern sind immer das Jahr des Belegdatums, keine Nummer wird doppelt vergeben. Du kannst sie bei Bedarf von Hand ändern
 - **Steuerrücklage nach EÜR**: Ein Verlust vom Jahresanfang wird zuerst mit späteren Gewinnen verrechnet. Erst danach wird eine Rücklage fällig
 
 ## Installieren
@@ -83,9 +84,11 @@ Unter **Einstellungen → OneDrive-Synchronisierung → „Mit OneDrive verbinde
 
 Oben rechts siehst du jederzeit den Stand, z. B. **„OneDrive ✓ 14:32“**.
 
+Angehängte Belege liegen zusätzlich als eigene Dateien unter **Apps → ShiftLedger → Belege**. Fotos werden dabei automatisch verkleinert.
+
 ### Ohne OneDrive
 
-Dann liegen die Daten nur auf dem jeweiligen Gerät. Lade regelmäßig unter **Einstellungen → Datensicherung → „Backup herunterladen“** eine Sicherung herunter. Damit kannst du deine Daten auch auf ein anderes Gerät übertragen („Backup einspielen“).
+Dann liegen die Daten nur auf dem jeweiligen Gerät. Lade regelmäßig unter **Einstellungen → Datensicherung → „Backup herunterladen“** eine Sicherung herunter. Damit kannst du deine Daten auch auf ein anderes Gerät übertragen („Backup einspielen“). Angehängte Belege sind im Backup **nicht** enthalten. Sie liegen ohne OneDrive nur auf dem Gerät, auf dem du sie angehängt hast.
 
 > **Achtung:** Wenn du die App deinstallierst oder die Browserdaten löschst, sind die Daten auf diesem Gerät weg. Mit OneDrive kommen sie beim nächsten Verbinden zurück. Ohne OneDrive brauchst du ein Backup.
 
