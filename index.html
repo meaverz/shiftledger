@@ -38,6 +38,7 @@ h1 a{color:inherit;text-decoration:none}
 [hidden]{display:none!important}
 #sync.warn{color:var(--red);font-weight:700}
 @media(max-width:600px){#sync:not(.warn){display:none}}
+.static{display:flex;align-items:center;min-height:44px;margin-top:4px;padding:10px;border-radius:4px;background:var(--grey);color:var(--ink);font-weight:500}
 .resline{font-size:16px;margin:4px 0 0;padding:12px 0;border-bottom:1px solid var(--line)}
 main.wrap{padding-top:clamp(32px,5vw,48px);padding-bottom:80px}
 h2{padding-top:.08em}
@@ -150,9 +151,13 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 <label>Art der Schicht</label>
 <div class="seg" role="group" aria-label="Schichtart" id="jType" style="margin-top:4px"><button type="button" data-t="8" aria-pressed="false">8 h</button><button type="button" data-t="12" aria-pressed="false">12 h</button><button type="button" data-t="24" aria-pressed="false">24 h</button></div>
 </div>
+<div>
+<label>Vergütung</label>
+<div class="seg" role="group" aria-label="Vergütung" id="jPay" style="margin-top:4px"><button type="button" data-p="h" aria-pressed="true">Pro Stunde</button><button type="button" data-p="s" aria-pressed="false">Pro Schicht</button><button type="button" data-p="f" aria-pressed="false">Festpreis</button></div>
+</div>
 <div class="grid g3">
 <label>Anzahl Schichten<input id="jCount" type="number" min="1" max="60" inputmode="numeric"></label>
-<label>Stundensatz €<input id="jRate" type="number" step="0.5" min="0" inputmode="decimal"></label>
+<label><span id="jRateL">Stundensatz €</span><input id="jRate" type="number" step="0.5" min="0" inputmode="decimal"></label>
 <label>Strecke einfach km<input id="jKm" type="number" step="1" min="0" inputmode="decimal"></label>
 </div>
 <div class="grid g2">
@@ -206,7 +211,7 @@ body.sim #simBar{display:flex}body.sim main{padding-bottom:120px}
 <div class="row" style="justify-content:space-between;margin-bottom:18px"><h2 style="margin:0" id="fTitle">Finanzen</h2>
 <div class="row"><select id="fYear" aria-label="Jahr" style="width:auto;margin:0"></select>
 <button id="fCsv">CSV-Export</button>
-<button id="fAddOut">Ausgabe</button><button class="pri" id="fAddIn">Einnahme</button></div></div>
+<button class="pri" id="fAdd">Buchung</button></div></div>
 <div class="kpis" id="fKpi"></div>
 <p class="resline" id="fRes"></p>
 <div class="cols">
@@ -338,7 +343,10 @@ addEventListener('hashchange',route);route();
 
 /* ---------- Auftragsrechner ---------- */
 let jType=0,sims=[];
-const ratePh=()=>{$('#jRate').placeholder=jType?`${num(S()['rate'+jType],2)} (Standard)`:''};
+let jPay='h';const RL={h:'Stundensatz €',s:'Preis pro Schicht €',f:'Festpreis gesamt €'};
+const ratePh=()=>{$('#jRate').placeholder=jPay==='h'&&jType?`${num(S()['rate'+jType],2)} (Standard)`:'';$('#jRateL').textContent=RL[jPay]};
+function setPay(p){jPay=p;$$('#jPay button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.p===p));ratePh()}
+$('#jPay').onclick=e=>{const b=e.target.closest('button');if(!b)return;setPay(b.dataset.p);calc()};
 const val=id=>parseFloat($(id).value)||0;
 function setMode(s){sim=s;$('#auftragV').classList.toggle('simon',s);document.body.classList.toggle('sim',s&&location.hash.slice(1)==='auftrag');$('#mSim').setAttribute('aria-pressed',s);$('#mReal').setAttribute('aria-pressed',!s);$('#simList').style.display=s&&sims.length?'flex':'none';calc()}
 $('#mReal').onclick=()=>setMode(false);$('#simOff').onclick=()=>setMode(false);$('#mSim').onclick=()=>setMode(true);
@@ -349,16 +357,16 @@ let dirtyStart=false;
 $('#jStart').onchange=()=>{dirtyStart=true;buildDates()};
 $('#jCount').addEventListener('input',buildDates);
 $('#jf').addEventListener('input',calc);
-$('#jClient').addEventListener('change',()=>{const j=all('job').filter(j=>j.client===$('#jClient').value).sort((a,b)=>b.created.localeCompare(a.created))[0];if(j){$('#jAddr').value=j.addr||'';$('#jKm').value=j.km;$('#jReimb').value=j.reimb||0;calc()}});
+$('#jClient').addEventListener('change',()=>{const j=all('job').filter(j=>j.client===$('#jClient').value).sort((a,b)=>b.created.localeCompare(a.created))[0];if(j){$('#jAddr').value=j.addr||'';$('#jKm').value=j.km;$('#jReimb').value=j.reimb||0;setPay(j.pay||'h');$('#jRate').value=j.rate??'';calc()}});
 
 function compute(){
- const s=S(),T=jType||0,n=T?Math.max(0,Math.round(val('#jCount'))):0,rate=$('#jRate').value===''?(T?+s['rate'+T]||0:0):val('#jRate'),km=val('#jKm'),rt=$('#jRt').checked,per=$('#jPer').checked;
+ const s=S(),T=jType||0,n=T?Math.max(0,Math.round(val('#jCount'))):0,rate=$('#jRate').value===''?(T&&jPay==='h'?+s['rate'+T]||0:0):val('#jRate'),km=val('#jKm'),rt=$('#jRt').checked,per=$('#jPer').checked;
  const trips=n?(per?n:1):0,kmTrip=km*(rt?2:1),kmTot=kmTrip*trips,hours=T*n;
- const pay=hours*rate,reim=kmTot*val('#jReimb'),rev=pay+reim,travel=kmTot*s.kmRate,other=val('#jOther'),cost=travel+other,profit=rev-cost;
+ const pay=jPay==='h'?hours*rate:jPay==='s'?n*rate:(n?rate:0),reim=kmTot*val('#jReimb'),rev=pay+reim,travel=kmTot*s.kmRate,other=val('#jOther'),cost=travel+other,profit=rev-cost;
  const drive=s.speed>0?kmTot/s.speed:0,eff=hours+drive>0?profit/(hours+drive):0;
  const y=+($('#jStart').value||today()).slice(0,4),before=yearBase(y),taxable=Math.max(0,Math.max(0,before+profit)-Math.max(0,before)),offset=profit>0?profit-taxable:0,tax=taxable*s.reserve/100;
  const vma=s.vma?n*(T===24?28:T===12?14:(km>0?14:0)):0;
- return {n,rate,km,rt,per,trips,kmTrip,kmTot,hours,pay,reim,rev,travel,other,cost,profit,drive,eff,tax,net:profit-tax,vma,target:s.target,kmRate:s.kmRate,y,before,taxable,offset,reserve:s.reserve};
+ return {n,rate,km,rt,per,trips,kmTrip,kmTot,hours,pay,reim,rev,travel,other,cost,profit,drive,eff,tax,net:profit-tax,vma,target:s.target,kmRate:s.kmRate,pay:jPay,payAmt:pay,y,before,taxable,offset,reserve:s.reserve};
 }
 function calc(){
  const r=compute();
@@ -368,7 +376,7 @@ function calc(){
  if(!r.n){$('#rSplit').innerHTML='';$('#rSum').innerHTML='';return}
  const T=Math.max(r.rev,r.cost,1),w=x=>Math.max(0,x)/T*100;
  $('#rSplit').innerHTML=`<i class="in" style="width:${w(r.net)}%"></i><i style="width:${w(r.tax)}%;background:var(--mute)"></i><i class="out" style="width:${w(r.cost)}%"></i>`;
- const L=[[`Honorar · ${r.n} × ${jType} h × ${eur(r.rate)}`,eur(r.pay)]];
+ const L=[[r.pay==='h'?`Honorar · ${r.n} × ${jType} h × ${eur(r.rate)}`:r.pay==='s'?`Honorar · ${r.n} Schichten × ${eur(r.rate)}`:`Honorar · Festpreis für ${r.n} Schichten`,eur(r.payAmt)]];
  if(r.reim)L.push([`Fahrtkostenerstattung`,eur(r.reim)]);
  L.push([`Fahrtkosten · ${num(r.kmTot)} km × ${eur(r.kmRate)}`,'− '+eur(r.travel)]);
  if(r.other)L.push(['Sonstige Kosten','− '+eur(r.other)]);
@@ -388,20 +396,20 @@ $('#jSave').onclick=()=>{
  const dates=$$('#dates input').map(i=>i.value).filter(Boolean).sort();
  if(!dates.length)dates.push(today());
  const s=S(),id=nid();
- const job={kind:'job',id,client,addr:$('#jAddr').value.trim(),type:jType,count:r.n,rate:r.rate,km:r.km,rt:r.rt,per:r.per,reimb:val('#jReimb'),other:r.other,dates,note:$('#jNote').value.trim(),total:r.rev,created:today()};
+ const job={kind:'job',id,client,addr:$('#jAddr').value.trim(),type:jType,count:r.n,rate:r.rate,pay:jPay,km:r.km,rt:r.rt,per:r.per,reimb:val('#jReimb'),other:r.other,dates,note:$('#jNote').value.trim(),total:r.rev,created:today()};
  const to=client+(job.addr?', '+job.addr:''),purpose=`Auftrag ${client} – ${jType}-h-Schicht`;
  const trips=(r.per?dates:[dates[0]]).map(d=>({kind:'trip',id:nid(),date:d,from:s.home,to,purpose,km:r.kmTrip,status:'geplant',jobId:id}));
  const os=[job,...trips];
- if(r.other)os.push({kind:'tx',id:nid(),date:dates[0],type:'out',amount:r.other,cat:'Sonstiges',label:'Sonstige Kosten '+client,jobId:id});
+ if(r.other)os.push({kind:'tx',id:nid(),date:dates[0],type:'out',amount:r.other,cat:ECATS[8],label:'Sonstige Kosten '+client,jobId:id});
  put(...os);
  toast(`Auftrag angelegt · ${trips.length} Fahrt${trips.length>1?'en':''} als geplant eingetragen`);
  resetJob();
 };
-$('#simKeep').onclick=()=>{const r=compute();sims.push({label:`${$('#jClient').value||'Ohne Name'} · ${r.n} × ${jType} h · ${num(r.km)} km`,r});renderSims()};
+$('#simKeep').onclick=()=>{const r=compute();sims.push({label:`${$('#jClient').value||'Ohne Name'} · ${r.n} × ${jType} h · ${({h:eur(r.rate)+'/h',s:eur(r.rate)+'/Schicht',f:'Festpreis '+eur(r.rate)})[r.pay]} · ${num(r.km)} km`,r});renderSims()};
 function renderSims(){const el=$('#simList');el.style.display=sim&&sims.length?'flex':'none';const best=Math.max(...sims.map(s=>s.r.eff));
  el.innerHTML=`<h3>Vergleich</h3><table><thead><tr><th>Variante</th><th class="n">Gewinn</th><th class="n">€/h eff.</th><th></th></tr></thead><tbody>${sims.map((s,i)=>`<tr><td>${s.r.eff===best?'<b>':''}${esc(s.label)}${s.r.eff===best?'</b>':''}</td><td class="n">${eur(s.r.profit)}</td><td class="n">${eur(s.r.eff)}</td><td><button class="sm" data-rs="${i}" aria-label="Entfernen">✕</button></td></tr>`).join('')}</tbody></table>`}
 $('#simList').onclick=e=>{const b=e.target.closest('[data-rs]');if(b){sims.splice(+b.dataset.rs,1);renderSims()}};
-function resetJob(){$('#jf').reset();jType=0;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed','false'));ratePh();$('#dates').innerHTML='';calc()}
+function resetJob(){$('#jf').reset();jType=0;$$('#jType button').forEach(x=>x.setAttribute('aria-pressed','false'));setPay('h');$('#dates').innerHTML='';calc()}
 $('#jReset').onclick=resetJob;
 
 /* ---------- Ableitungen ---------- */
@@ -410,11 +418,11 @@ const invTotal=i=>{const n=(i.items||[]).reduce((a,p)=>a+(+p.qty||0)*(+p.price||
 function recDates(r,y){const out=[];if(!r.start)return out;const[sy,sm,sd]=r.start.split('-').map(Number),st=Math.max(1,+r.every||1);for(let i=0;i<600;i++){const d=ymd(new Date(sy,sm-1+i*st,Math.min(sd,28)));if(+d.slice(0,4)>y||(r.end&&d>r.end))break;if(+d.slice(0,4)===y)out.push(d)}return out}
 function ledger(y){
  const s=S(),Y=String(y),rows=[];
- for(const t of all('tx'))rows.push({date:t.date,label:t.label,cat:t.cat||(t.type==='in'?'Einnahme':'Sonstiges'),amt:t.type==='in'?+t.amount:-t.amount,src:'Buchung',ref:t.id,plan:false});
- for(const r of all('rec'))for(const d of recDates(r,y))rows.push({date:d,label:r.label,cat:r.cat||'Fixkosten',amt:-r.amount,src:'Wiederkehrend',ref:r.id,plan:d>today()});
- for(const t of all('trip'))rows.push({date:t.date,label:`Fahrt ${t.to||''} (${num(t.km)} km)`,cat:'Fahrtkosten',amt:-t.km*s.kmRate,src:'Fahrtenbuch',ref:t.id,plan:t.status!=='bestaetigt'});
- for(const i of all('inv'))rows.push({date:i.paid?(i.paidDate||i.date):i.date,label:`Rechnung ${i.no} – ${i.client}`,cat:'Honorar',amt:invTotal(i),src:'Rechnung',ref:i.id,plan:!i.paid});
- for(const j of all('job'))if(!invOf(j.id))rows.push({date:j.dates[j.dates.length-1],label:`Auftrag ${j.client} (noch ohne Rechnung)`,cat:'Honorar',amt:+j.total,src:'Auftrag',ref:j.id,plan:true});
+ for(const t of all('tx'))rows.push({date:t.date,label:t.label,cat:t.type==='in'?'Einnahme':ecat(t.cat),amt:t.type==='in'?+t.amount:-t.amount,src:'Buchung',ref:t.id,plan:false});
+ for(const r of all('rec'))for(const d of recDates(r,y))rows.push({date:d,label:r.label,cat:ecat(r.cat),amt:-r.amount,src:'Wiederkehrend',ref:r.id,plan:d>today()});
+ for(const t of all('trip'))rows.push({date:t.date,label:`Fahrt ${t.to||''} (${num(t.km)} km)`,cat:ECATS[8],amt:-t.km*s.kmRate,src:'Fahrtenbuch',ref:t.id,plan:t.status!=='bestaetigt'});
+ for(const i of all('inv'))rows.push({date:i.paid?(i.paidDate||i.date):i.date,label:`Rechnung ${i.no} – ${i.client}`,cat:'Einnahme',amt:invTotal(i),src:'Rechnung',ref:i.id,plan:!i.paid});
+ for(const j of all('job'))if(!invOf(j.id))rows.push({date:j.dates[j.dates.length-1],label:`Auftrag ${j.client} (noch ohne Rechnung)`,cat:'Einnahme',amt:+j.total,src:'Auftrag',ref:j.id,plan:true});
  return rows.filter(r=>r.date&&r.date.startsWith(Y)).sort((a,b)=>b.date.localeCompare(a.date));
 }
 function yearBase(y){return ledger(y).filter(r=>!(r.src==='Wiederkehrend'&&r.plan)).reduce((a,r)=>a+r.amt,0)}
@@ -495,12 +503,15 @@ function renderFin(){
  $('#fCats').innerHTML=cs.length?cs.map(([c,v])=>`<div style="margin-bottom:8px"><div class="row" style="justify-content:space-between;font-size:14px"><span>${esc(c)}</span><b>${eur(v)}</b></div><div style="height:8px;background:var(--grey);border-radius:2px"><i class="out" style="display:block;height:100%;width:${v/cm*100}%;border-radius:2px"></i></div></div>`).join(''):'<p class="empty">Noch keine Ausgaben.</p>';
 }
 $('#fYear').onchange=renderFin;
-const CATS=['Fahrzeug','Versicherung','Arbeitskleidung','Fortbildung','Telefon & Internet','Büro','Steuerberatung','Sonstiges'];
-const TXF=[{k:'date',l:'Datum',t:'date',r:1},{k:'label',l:'Beschreibung',r:1},{k:'amount',l:'Betrag €',t:'number',r:1},{k:'cat',l:'Kategorie',list:1}];
-const txDlg=(t,type)=>form(t?'Buchung bearbeiten':type==='in'?'Einnahme erfassen':'Ausgabe erfassen',[...TXF,{k:'type',l:'Art',t:'select',o:[['out','Ausgabe'],['in','Einnahme']]}],t||{kind:'tx',id:nid(),date:today(),type,amount:'',cat:type==='in'?'Honorar':''},o=>put(o));
-$('#fAddIn').onclick=()=>txDlg(null,'in');$('#fAddOut').onclick=()=>txDlg(null,'out');
-const RECF=[{k:'label',l:'Bezeichnung',r:1},{k:'amount',l:'Betrag €',t:'number',r:1},{k:'every',l:'Intervall',t:'select',o:[['1','monatlich'],['3','vierteljährlich'],['6','halbjährlich'],['12','jährlich']]},{k:'start',l:'Erste Fälligkeit',t:'date',r:1},{k:'end',l:'Endet am (optional)',t:'date'},{k:'cat',l:'Kategorie',list:1}];
-const recDlg=r=>form(r?'Wiederkehrende Ausgabe':'Neue wiederkehrende Ausgabe',RECF,r||{kind:'rec',id:nid(),every:'1',start:today().slice(0,8)+'01',amount:'',cat:'Versicherung'},o=>put(o));
+const ECATS=['Waren, Rohstoffe & bezogene Leistungen','Arbeitsmittel / geringwertige Wirtschaftsgüter (GWG)','Abschreibungen (AfA)','Beiträge, Gebühren, Abgaben & Versicherungen','Telekommunikation, Porto & Bürobedarf','Werbung & Repräsentation','Fortbildungskosten','Rechts- & Steuerberatung / Buchführung','Fahrzeug- & Reisekosten','Miete / Pacht / Raumkosten','Übrige unbeschränkt abziehbare Betriebsausgaben'];
+const OLDCAT={Fahrzeug:ECATS[8],Fahrtkosten:ECATS[8],Versicherung:ECATS[3],Arbeitskleidung:ECATS[1],Fortbildung:ECATS[6],'Telefon & Internet':ECATS[4],'Büro':ECATS[4],Steuerberatung:ECATS[7]};
+const ecat=c=>ECATS.includes(c)?c:OLDCAT[c]||ECATS[10];
+const CATO=ECATS.map(c=>[c,c]);
+const TXF=[{k:'type',l:'Einnahme oder Ausgabe?',t:'select',r:1,ph:'Bitte wählen',o:[['in','Einnahme'],['out','Ausgabe']]},{k:'date',l:'Datum',t:'date',r:1},{k:'label',l:'Beschreibung',r:1},{k:'amount',l:'Betrag €',t:'number',r:1},{k:'cat',l:'Kategorie',t:'select',r:1,o:CATO,when:['type','out']},{k:'_in',l:'Kategorie',t:'static',text:'Einnahme',when:['type','in']}];
+const txDlg=t=>form(t?'Buchung bearbeiten':'Neue Buchung',TXF,t?{...t,cat:t.type==='in'?'Einnahme':ecat(t.cat)}:{kind:'tx',id:nid(),date:today(),type:'',amount:'',cat:ECATS[0]},o=>{if(o.type==='in')o.cat='Einnahme';put(o)});
+$('#fAdd').onclick=()=>txDlg();
+const RECF=[{k:'label',l:'Bezeichnung',r:1},{k:'amount',l:'Betrag €',t:'number',r:1},{k:'every',l:'Intervall',t:'select',o:[['1','monatlich'],['3','vierteljährlich'],['6','halbjährlich'],['12','jährlich']]},{k:'start',l:'Erste Fälligkeit',t:'date',r:1},{k:'end',l:'Endet am (optional)',t:'date'},{k:'cat',l:'Kategorie',t:'select',o:CATO}];
+const recDlg=r=>form(r?'Wiederkehrende Ausgabe':'Neue wiederkehrende Ausgabe',RECF,r?{...r,cat:ecat(r.cat)}:{kind:'rec',id:nid(),every:'1',start:today().slice(0,8)+'01',amount:'',cat:ECATS[3]},o=>put(o));
 $('#recAdd').onclick=()=>recDlg();
 $('section[data-v=finanzen]').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.etx)txDlg(items.get(d.etx));if(d.dtx)drop([d.dtx],'Buchung gelöscht');if(d.erec)recDlg(items.get(d.erec));if(d.drec)drop([d.drec],'Wiederkehrende Ausgabe gelöscht')});
@@ -510,9 +521,11 @@ $('#fCsv').onclick=()=>{const y=$('#fYear').value,rows=ledger(+y);const q=v=>'"'
 /* ---------- Dialog ---------- */
 let dlgCb=null,dlgFields=[],dlgObj=null;
 function form(title,fields,obj,cb){dlgCb=cb;dlgFields=fields;dlgObj=obj;$('#dlgT').textContent=title;
- $('#dlgB').innerHTML=fields.map(f=>`<label>${esc(f.l)}${f.t==='select'?`<select name="${f.k}">${f.o.map(([v,l])=>`<option value="${esc(v)}"${String(obj[f.k])===v?' selected':''}>${esc(l)}</option>`).join('')}</select>`:`<input name="${f.k}" type="${f.t||'text'}"${f.t==='number'?' step="any" inputmode="decimal"':''}${f.list?' list="catL"':''} value="${esc(obj[f.k])}"${f.r?' required':''}>`}</label>`).join('')+`<datalist id="catL">${CATS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`;
+ $('#dlgB').innerHTML=fields.map(f=>`<label${f.when?` data-wk="${f.when[0]}" data-wv="${f.when[1]}"`:''}>${esc(f.l)}${f.t==='static'?`<span class="static">${esc(f.text)}</span>`:f.t==='select'?`<select name="${f.k}"${f.r?' required':''}>${f.ph?`<option value="">${esc(f.ph)}</option>`:''}${f.o.map(([v,l])=>`<option value="${esc(v)}"${String(obj[f.k])===v?' selected':''}>${esc(l)}</option>`).join('')}</select>`:`<input name="${f.k}" type="${f.t||'text'}"${f.t==='number'?' step="any" inputmode="decimal"':''} value="${esc(obj[f.k])}"${f.r?' required':''}>`}</label>`).join('');
+ const upd=()=>{const F=$('#dlgF').elements;for(const l of $$('#dlgB [data-wk]')){const on=F[l.dataset.wk]?.value===l.dataset.wv;l.hidden=!on;l.querySelectorAll('input,select').forEach(x=>x.disabled=!on)}};
+ $('#dlgB').onchange=upd;upd();
  $('#dlg').returnValue='';$('#dlg').showModal()}
-$('#dlg').addEventListener('close',()=>{if($('#dlg').returnValue!=='ok')return;const F=$('#dlgF').elements,o={...dlgObj};for(const f of dlgFields){const v=F[f.k].value;o[f.k]=f.t==='number'?parseFloat(v)||0:v.trim()}dlgCb(o)});
+$('#dlg').addEventListener('close',()=>{if($('#dlg').returnValue!=='ok')return;const F=$('#dlgF').elements,o={...dlgObj};for(const f of dlgFields){if(f.t==='static'||F[f.k]?.disabled)continue;const v=F[f.k].value;o[f.k]=f.t==='number'?parseFloat(v)||0:v.trim()}dlgCb(o)});
 
 /* ---------- Rechnungen ---------- */
 let invObj=null;
@@ -527,7 +540,8 @@ $('#invD').addEventListener('close',()=>{if($('#invD').returnValue!=='ok')return
  if(isNew){const m=o.no.match(/(\d+)\s*$/);os.push({...s,next:m?Math.max(s.next,+m[1]+1):s.next+1})}put(...os);toast(isNew?'Rechnung gespeichert':'Rechnung aktualisiert')});
 const newNo=()=>{const s=S();return s.prefix+String(s.next).padStart(3,'0')};
 function invFromJob(j){const s=S(),last=j.dates[j.dates.length-1];
- const its=[{desc:`${j.type}-Stunden-Dienst Rettungsdienst (${j.dates.map(de).join(', ')})`,qty:j.count*j.type,unit:'Std.',price:j.rate}];
+ const dd=`${j.type}-Stunden-Dienst Rettungsdienst (${j.dates.map(de).join(', ')})`,pm=j.pay||'h';
+ const its=[pm==='h'?{desc:dd,qty:j.count*j.type,unit:'Std.',price:j.rate}:pm==='s'?{desc:dd,qty:j.count,unit:'Schicht',price:j.rate}:{desc:`${j.count} × ${dd}, Festpreis`,qty:1,unit:'pauschal',price:j.rate}];
  if(j.reimb)its.push({desc:'Fahrtkostenerstattung',qty:j.km*(j.rt?2:1)*(j.per?j.count:1),unit:'km',price:j.reimb});
  invDlg({kind:'inv',id:nid(),jobId:j.id,no:newNo(),date:today(),period:de(j.dates[0])+(j.dates.length>1?' – '+de(last):''),client:j.client,addr:j.addr,items:its,note:'',paid:false})}
 $('#iNew').onclick=()=>invDlg({kind:'inv',id:nid(),no:newNo(),date:today(),period:'',client:'',addr:'',items:[],note:'',paid:false});

@@ -9,11 +9,11 @@ Die App läuft im Browser, auch offline, und lässt sich auf Handy und PC wie ei
 ## Funktionen
 
 - **Start**: Überblick über das laufende Jahr, Fahrten, die noch bestätigt werden müssen, anstehende Aufträge und offene Rechnungen
-- **Auftrag**: Rechner für 8-, 12- und 24-Stunden-Schichten. Er zeigt sofort Honorar, Fahrtkosten, Gewinn, Steuerrücklage und deinen Stundenlohn inklusive Fahrzeit
+- **Auftrag**: Rechner für 8-, 12- und 24-Stunden-Schichten, wahlweise mit Stundensatz, Preis pro Schicht oder Festpreis. Er zeigt sofort Honorar, Fahrtkosten, Gewinn, Steuerrücklage und deinen Stundenlohn inklusive Fahrzeit
   - *Auftrag anlegen*: Die Fahrten landen als „geplant“ im Fahrtenbuch
   - *Simulation*: Durchrechnen, ob sich ein Auftrag lohnt. Es wird nichts gespeichert, die Seite ist dabei rot eingefärbt
 - **Fahrtenbuch**: Fahrten bestätigen, bearbeiten und nachtragen. Erst bestätigte Fahrten zählen als Ausgabe
-- **Finanzen**: Jahresübersicht nach Monaten und Kategorien, wiederkehrende Ausgaben (z. B. Versicherungen) und ein CSV-Export für den Steuerberater
+- **Finanzen**: Jahresübersicht nach Monaten und Kategorien, wiederkehrende Ausgaben (z. B. Versicherungen) und ein CSV-Export für den Steuerberater. Ausgaben werden nach den Kategorien der EÜR gebucht
 - **Rechnungen**: aus einem Auftrag erzeugen, als PDF herunterladen und als bezahlt markieren
 - **Steuerrücklage nach EÜR**: Ein Verlust vom Jahresanfang wird zuerst mit späteren Gewinnen verrechnet. Erst danach wird eine Rücklage fällig
 
