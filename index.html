@@ -307,6 +307,7 @@ body.sim #simBar{display:flex}@media(min-width:980px){#simBar{--sl:248px}}body.s
 <div class="grid g2">
 <label>Dein Name<input name="name"></label>
 <label>Steuernummer<input name="taxId"></label>
+<label>USt-IdNr. (falls vorhanden)<input name="vatId" placeholder="DE123456789"></label>
 </div>
 <label>Adresse<textarea name="addr" rows="2" placeholder="Straße Nr.&#10;PLZ Ort"></textarea></label>
 <div class="grid g2">
@@ -324,6 +325,8 @@ body.sim #simBar{display:flex}@media(min-width:980px){#simBar{--sl:248px}}body.s
 <p class="note">Belegnummern werden automatisch fortlaufend vergeben, z. B. RE-2026-001 oder AG-2026-014. Die vier Ziffern sind immer das Jahr des Belegdatums, jede Nummer gibt es nur einmal.</p>
 <label>Steuerhinweis auf der Rechnung<input name="ustText"></label>
 <label>Zahlungsziel (Tage)<input name="due" type="number" min="0" style="max-width:200px"></label>
+<label class="chk"><input type="checkbox" name="erech">E-Rechnung (ZUGFeRD) in die Rechnungs-PDF einbetten</label>
+<p class="note" style="margin-top:-8px">Die PDF enthält dann zusätzlich die Rechnungsdaten in maschinenlesbarer Form (ZUGFeRD / Factur-X, Profil EN 16931). Dafür werden Name, Adresse (Straße, darunter PLZ und Ort) und Steuernummer gebraucht.</p>
 </div><div class="card grid"><h3>Für die Berechnung</h3>
 <label>Startadresse für Fahrten<input name="home" placeholder="Wohnort"></label>
 <div class="grid g3">
@@ -364,7 +367,8 @@ body.sim #simBar{display:flex}@media(min-width:980px){#simBar{--sl:248px}}body.s
 <h3 style="margin:0">Rechnung</h3>
 <div class="grid g3"><label>Nummer<input name="no" required></label><label>Datum<input name="date" type="date" required></label><label>Leistungszeitraum<input name="period"></label></div>
 <label>Empfänger<input name="client" required></label>
-<label>Adresse<textarea name="addr" rows="2"></textarea></label>
+<label>Adresse<textarea name="addr" rows="2" placeholder="Straße Nr.&#10;PLZ Ort"></textarea></label>
+<label>Referenz des Auftraggebers (optional, z. B. Bestellnummer)<input name="ref"></label>
 <div><div class="note">Positionen</div>
 <table id="posT"><thead><tr><th>Beschreibung</th><th style="width:70px">Menge</th><th style="width:70px">Einheit</th><th style="width:100px">Preis €</th><th style="width:40px"></th></tr></thead><tbody></tbody></table>
 <button type="button" class="sm" id="posAdd" style="margin-top:8px">Position hinzufügen</button></div>
@@ -394,7 +398,7 @@ const de=s=>s?s.split('-').reverse().join('.'):'';
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 const UST={k19:'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.',frei:'Die Leistung ist von der Umsatzsteuer befreit.','19':''};
-const DEF={kind:'settings',id:'settings',name:'',addr:'',home:'',taxId:'',iban:'',bank:'',phone:'',email:'',ust:'k19',ustText:UST.k19,pRE:'RE',pAG:'AG',pEN:'EN',due:14,kmRate:0.30,speed:70,rate8:32,rate12:30,rate24:24,reserve:30,target:25,vma:true};
+const DEF={kind:'settings',id:'settings',name:'',addr:'',home:'',taxId:'',vatId:'',iban:'',bank:'',phone:'',email:'',ust:'k19',ustText:UST.k19,erech:true,pRE:'RE',pAG:'AG',pEN:'EN',due:14,kmRate:0.30,speed:70,rate8:32,rate12:30,rate24:24,reserve:30,target:25,vma:true};
 
 /* ---------- Speicher ---------- */
 let items=new Map();
@@ -528,7 +532,11 @@ $('#jReset').onclick=resetJob;
 
 /* ---------- Ableitungen ---------- */
 const invOf=jobId=>all('inv').find(i=>i.jobId===jobId);
-const invTotal=i=>{const n=(i.items||[]).reduce((a,p)=>a+(+p.qty||0)*(+p.price||0),0);return i.ust==='19'?n*1.19:n};
+/* Rechnungsbeträge: jede Position auf Cent gerundet, Steuer auf die Summe – gleich in PDF, E-Rechnung und Finanzen */
+const r2=x=>Math.round((+x||0)*100+Number.EPSILON*100)/100;
+function invCalc(i){const lines=(i.items||[]).map(p=>({...p,qty:+p.qty||0,price:+p.price||0,amt:r2((+p.qty||0)*(+p.price||0))})),net=r2(lines.reduce((a,p)=>a+p.amt,0)),v=(i.ust??S().ust)==='19',tax=v?r2(net*0.19):0;
+ return {lines,net,tax,gross:r2(net+tax),vat:v}}
+const invTotal=i=>invCalc(i).gross;
 function recDates(r,y){const out=[];if(!r.start)return out;const[sy,sm,sd]=r.start.split('-').map(Number),st=Math.max(1,+r.every||1);for(let i=0;i<600;i++){const d=ymd(new Date(sy,sm-1+i*st,Math.min(sd,28)));if(+d.slice(0,4)>y||(r.end&&d>r.end))break;if(+d.slice(0,4)===y)out.push(d)}return out}
 function ledger(y){
  const s=S(),Y=String(y),rows=[];
@@ -706,19 +714,19 @@ $('#dlg').addEventListener('close',()=>{if($('#dlg').returnValue!=='ok')return;c
 let invObj=null;
 function posRow(p={desc:'',qty:1,unit:'Std.',price:0}){return `<tr><td><input class="pd" value="${esc(p.desc)}" aria-label="Beschreibung"></td><td><input class="pq" type="number" step="any" value="${esc(p.qty)}" aria-label="Menge"></td><td><input class="pu" value="${esc(p.unit)}" aria-label="Einheit"></td><td><input class="pp" type="number" step="any" value="${esc(p.price)}" aria-label="Preis"></td><td><button type="button" class="sm" data-rm aria-label="Position entfernen">✕</button></td></tr>`}
 const readPos=()=>$$('#posT tbody tr').map(r=>({desc:r.querySelector('.pd').value.trim(),qty:parseFloat(r.querySelector('.pq').value)||0,unit:r.querySelector('.pu').value.trim(),price:parseFloat(r.querySelector('.pp').value)||0})).filter(p=>p.desc||p.price);
-function invSum(){const s=S(),n=readPos().reduce((a,p)=>a+p.qty*p.price,0);$('#invSum').textContent=s.ust==='19'?`Netto ${eur(n)} · Brutto ${eur(n*1.19)}`:`Summe ${eur(n)}`}
+function invSum(){const C=invCalc({items:readPos(),ust:S().ust});$('#invSum').textContent=C.vat?`Netto ${eur(C.net)} · Brutto ${eur(C.gross)}`:`Summe ${eur(C.gross)}`}
 $('#posAdd').onclick=()=>{$('#posT tbody').insertAdjacentHTML('beforeend',posRow());invSum()};
 $('#posT').addEventListener('click',e=>{if(e.target.closest('[data-rm]')){e.target.closest('tr').remove();invSum()}});
 $('#posT').addEventListener('input',invSum);
-function invDlg(inv){invObj=inv;const F=$('#invF').elements;for(const k of ['no','date','period','client','addr','note'])F[k].value=inv[k]||'';$('#posT tbody').innerHTML=(inv.items?.length?inv.items:[undefined]).map(posRow).join('');F.no.dataset.auto=items.has(inv.id)?'0':'1';invChk();invSum();$('#invD').returnValue='';$('#invD').showModal()}
-$('#invD').addEventListener('close',()=>{if($('#invD').returnValue!=='ok')return;const F=$('#invF').elements,s=S(),o={...invObj};for(const k of ['no','date','period','client','addr','note'])o[k]=F[k].value.trim();o.items=readPos();o.ust=s.ust;const isNew=!items.has(o.id);
+function invDlg(inv){invObj=inv;const F=$('#invF').elements;for(const k of ['no','date','period','client','addr','ref','note'])F[k].value=inv[k]||'';$('#posT tbody').innerHTML=(inv.items?.length?inv.items:[undefined]).map(posRow).join('');F.no.dataset.auto=items.has(inv.id)?'0':'1';invChk();invSum();$('#invD').returnValue='';$('#invD').showModal()}
+$('#invD').addEventListener('close',()=>{if($('#invD').returnValue!=='ok')return;const F=$('#invF').elements,s=S(),o={...invObj};for(const k of ['no','date','period','client','addr','ref','note'])o[k]=F[k].value.trim();o.items=readPos();o.ust=s.ust;const isNew=!items.has(o.id);
  const clash=noCheck(o.no,o.date,o.id);if(clash){o.no=nextNo('RE',o.date);toast(clash+' Neue Nummer: '+o.no)}put(o,...noHw([o]));toast(isNew?'Rechnung gespeichert':'Rechnung aktualisiert')});
 const newNo=()=>nextNo('RE',today());
 {const F=$('#invF').elements,chk=()=>F.no.setCustomValidity(noCheck(F.no.value,F.date.value,invObj?.id));
  F.date.addEventListener('change',()=>{const y=(F.date.value||'').slice(0,4);if(y&&(F.no.dataset.auto==='1'||(F.no.value.match(/\d{4}/)||[''])[0]!==y)){F.no.value=nextNo('RE',F.date.value);F.no.dataset.auto='1'}chk()});
  F.no.addEventListener('input',()=>{F.no.dataset.auto='0';chk()});var invChk=chk}
 function invFromJob(j){const s=S(),last=j.dates[j.dates.length-1];
- const dd=`Dienst Rettungsdienst, ${j.count} ${j.count===1?'Schicht':'Schichten'} (${jobTimes(j)})`,pm=j.pay||'h',P=jobPay(j),r2=x=>Math.round(x*100)/100;
+ const dd=`Dienst Rettungsdienst, ${j.count} ${j.count===1?'Schicht':'Schichten'} (${jobTimes(j)})`,pm=j.pay||'h',P=jobPay(j);
  const its=pm==='h'&&Math.abs(P.otRate-j.rate)<0.005?[{desc:dd,qty:r2(P.hours),unit:'Std.',price:j.rate}]:[pm==='h'?{desc:dd,qty:r2(P.regH),unit:'Std.',price:j.rate}:pm==='s'?{desc:dd,qty:j.count,unit:'Schicht',price:j.rate}:{desc:`${dd}, Festpreis`,qty:1,unit:'pauschal',price:j.rate}];
  if(P.otH>0.001&&P.otRate&&!(pm==='h'&&its.length===1&&its[0].qty===r2(P.hours)))its.push({desc:'Überstunden',qty:r2(P.otH),unit:'Std.',price:r2(P.otRate)});
  if(j.reimb)its.push({desc:'Fahrtkostenerstattung',qty:j.km*(j.rt?2:1)*(j.per?j.count:1),unit:'km',price:j.reimb});
@@ -736,36 +744,110 @@ $('#invT').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b
  if(d.pdf)pdf(items.get(d.pdf));if(d.paid)put({...items.get(d.paid),paid:true,paidDate:today()});if(d.unpaid)put({...items.get(d.unpaid),paid:false,paidDate:''});
  if(d.einv)invDlg(items.get(d.einv));if(d.dinv)drop([d.dinv],'Rechnung gelöscht')};
 
-function pdf(inv){
+/* ---------- Rechnungs-PDF mit eingebetteter E-Rechnung (ZUGFeRD 2 / Factur-X, Profil EN 16931, PDF/A-3b) ---------- */
+const loadScript=src=>new Promise((ok,no)=>{if(window.PDFLib)return ok();const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>no(new Error(src));document.head.append(t)});
+const getBytes=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(u);return new Uint8Array(await r.arrayBuffer())};
+const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode(...u8.subarray(i,i+0x8000));return btoa(s)};
+let pdfRes;
+const pdfAssets=()=>pdfRes||(pdfRes=Promise.all([getBytes('fonts/archivo-400.ttf'),getBytes('fonts/archivo-700.ttf'),getBytes('vendor/srgb.icc'),loadScript('vendor/pdf-lib.min.js')]).then(([r,b,icc])=>({r:b64(r),b:b64(b),icc})).catch(e=>{pdfRes=null;throw e}));
+/* Adresse aus Freitext: Zeilen bzw. Kommas, die Zeile mit 5-stelliger PLZ wird PLZ + Ort */
+function splitAddr(t){const parts=String(t||'').split(/\n|,\s*/).map(x=>x.trim()).filter(Boolean);let pc='',city='';const rest=[];
+ for(const x of parts){const m=!pc&&x.match(/^(?:D-?\s?)?(\d{5})\s+(.+)$/);if(m){pc=m[1];city=m[2]}else rest.push(x)}
+ return {pc,city,lines:rest}}
+const UNIT=u=>{u=String(u||'').toLowerCase().replace(/\.$/,'');return /^(std|h|stunde|stunden)$/.test(u)?'HUR':/^(km|kilometer)$/.test(u)?'KMT':/^(pauschal|psch|pauschale)$/.test(u)?'LS':/^(tag|tage)$/.test(u)?'DAY':'C62'};
+const dParse=t=>[...String(t||'').matchAll(/(\d{1,2})\.(\d{1,2})\.(\d{4})/g)].map(m=>`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`);
+function ciiXml(inv,s){
+ const miss=[];if(!s.name)miss.push('dein Name');if(!s.taxId)miss.push('Steuernummer');if(!inv.client)miss.push('Empfänger');if(!(inv.items||[]).length)miss.push('Positionen');
+ if(miss.length)return {miss};
+ const X=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c])),A=n=>(+n).toFixed(2),Q=n=>String(+(+n).toFixed(4)),D=d=>`<udt:DateTimeString format="102">${String(d).replace(/-/g,'')}</udt:DateTimeString>`;
+ const C=invCalc(inv),cat=C.vat?'S':'E',rate=C.vat?'19':'0',reason=C.vat?'':(s.ustText||(s.ust==='k19'?UST.k19:'Steuerfrei'));
+ const adr=t=>{const a=splitAddr(t);return `<ram:PostalTradeAddress>${a.pc?`<ram:PostcodeCode>${X(a.pc)}</ram:PostcodeCode>`:''}${a.lines[0]?`<ram:LineOne>${X(a.lines[0])}</ram:LineOne>`:''}${a.lines[1]?`<ram:LineTwo>${X(a.lines.slice(1).join(', '))}</ram:LineTwo>`:''}${a.city?`<ram:CityName>${X(a.city)}</ram:CityName>`:''}<ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress>`};
+ const vat=String(s.vatId||'').replace(/\s+/g,'').toUpperCase(),ds0=dParse(inv.period),ds=ds0.length?ds0:[inv.date],due=+s.due>0?addDays(inv.date,+s.due):'';
+ const notes=[inv.note,reason].filter(Boolean);
+ const lines=C.lines.map((p,i)=>`<ram:IncludedSupplyChainTradeLineItem><ram:AssociatedDocumentLineDocument><ram:LineID>${i+1}</ram:LineID></ram:AssociatedDocumentLineDocument><ram:SpecifiedTradeProduct><ram:Name>${X(p.desc||'Leistung')}</ram:Name></ram:SpecifiedTradeProduct><ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>${A(p.price)}</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement><ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="${UNIT(p.unit)}">${Q(p.qty)}</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery><ram:SpecifiedLineTradeSettlement><ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>${cat}</ram:CategoryCode><ram:RateApplicablePercent>${rate}</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>${A(p.amt)}</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation></ram:SpecifiedLineTradeSettlement></ram:IncludedSupplyChainTradeLineItem>`).join('');
+ const contact=s.phone||s.email?`<ram:DefinedTradeContact><ram:PersonName>${X(s.name)}</ram:PersonName>${s.phone?`<ram:TelephoneUniversalCommunication><ram:CompleteNumber>${X(s.phone)}</ram:CompleteNumber></ram:TelephoneUniversalCommunication>`:''}${s.email?`<ram:EmailURIUniversalCommunication><ram:URIID>${X(s.email)}</ram:URIID></ram:EmailURIUniversalCommunication>`:''}</ram:DefinedTradeContact>`:'';
+ const iban=String(s.iban||'').replace(/\s+/g,'').toUpperCase();
+ const xml=`<?xml version="1.0" encoding="UTF-8"?>
+<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+<rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext>
+<rsm:ExchangedDocument><ram:ID>${X(inv.no)}</ram:ID><ram:TypeCode>380</ram:TypeCode><ram:IssueDateTime>${D(inv.date)}</ram:IssueDateTime>${notes.map(n=>`<ram:IncludedNote><ram:Content>${X(n)}</ram:Content></ram:IncludedNote>`).join('')}</rsm:ExchangedDocument>
+<rsm:SupplyChainTradeTransaction>${lines}
+<ram:ApplicableHeaderTradeAgreement>${inv.ref?`<ram:BuyerReference>${X(inv.ref)}</ram:BuyerReference>`:''}<ram:SellerTradeParty><ram:ID>${X(s.taxId)}</ram:ID><ram:Name>${X(s.name)}</ram:Name>${contact}${adr(s.addr)}${s.email?`<ram:URIUniversalCommunication><ram:URIID schemeID="EM">${X(s.email)}</ram:URIID></ram:URIUniversalCommunication>`:''}<ram:SpecifiedTaxRegistration><ram:ID schemeID="FC">${X(s.taxId)}</ram:ID></ram:SpecifiedTaxRegistration>${vat?`<ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">${X(vat)}</ram:ID></ram:SpecifiedTaxRegistration>`:''}</ram:SellerTradeParty><ram:BuyerTradeParty><ram:Name>${X(inv.client)}</ram:Name>${adr(inv.addr)}</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>
+<ram:ApplicableHeaderTradeDelivery><ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime>${D(ds[ds.length-1])}</ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent></ram:ApplicableHeaderTradeDelivery>
+<ram:ApplicableHeaderTradeSettlement><ram:PaymentReference>${X(inv.no)}</ram:PaymentReference><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode><ram:SpecifiedTradeSettlementPaymentMeans>${iban?`<ram:TypeCode>58</ram:TypeCode><ram:Information>SEPA-Überweisung</ram:Information><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>${X(iban)}</ram:IBANID><ram:AccountName>${X(s.name)}</ram:AccountName></ram:PayeePartyCreditorFinancialAccount>`:'<ram:TypeCode>1</ram:TypeCode>'}</ram:SpecifiedTradeSettlementPaymentMeans>
+<ram:ApplicableTradeTax><ram:CalculatedAmount>${A(C.tax)}</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode>${reason?`<ram:ExemptionReason>${X(reason)}</ram:ExemptionReason>`:''}<ram:BasisAmount>${A(C.net)}</ram:BasisAmount><ram:CategoryCode>${cat}</ram:CategoryCode><ram:RateApplicablePercent>${rate}</ram:RateApplicablePercent></ram:ApplicableTradeTax>
+${ds.length>1?`<ram:BillingSpecifiedPeriod><ram:StartDateTime>${D(ds[0])}</ram:StartDateTime><ram:EndDateTime>${D(ds[ds.length-1])}</ram:EndDateTime></ram:BillingSpecifiedPeriod>`:''}<ram:SpecifiedTradePaymentTerms><ram:Description>${due?`Zahlbar ohne Abzug bis ${X(de(due))}`:'Zahlbar sofort ohne Abzug'}</ram:Description>${due?`<ram:DueDateDateTime>${D(due)}</ram:DueDateDateTime>`:''}</ram:SpecifiedTradePaymentTerms>
+<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>${A(C.net)}</ram:LineTotalAmount><ram:TaxBasisTotalAmount>${A(C.net)}</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">${A(C.tax)}</ram:TaxTotalAmount><ram:GrandTotalAmount>${A(C.gross)}</ram:GrandTotalAmount><ram:DuePayableAmount>${A(C.gross)}</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement>
+</rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>
+`;
+ return {xml,miss}}
+/* jsPDF-Ausgabe zu PDF/A-3b machen: Schriften nur eingebettet, sRGB-Farbprofil, XMP-Metadaten, Dokument-ID, ggf. factur-x.xml anhängen */
+async function pdfA3(bytes,inv,s,xml,icc){
+ const {PDFDocument,PDFName,PDFString,PDFHexString,PDFDict,AFRelationship}=window.PDFLib;
+ const doc=await PDFDocument.load(bytes,{updateMetadata:false});
+ const now=new Date();now.setMilliseconds(0);const iso=now.toISOString().replace('.000','');
+ const title=`Rechnung ${inv.no}`,author=s.name||'',prod='ShiftLedger (jsPDF, pdf-lib)';
+ doc.setTitle(title);if(author)doc.setAuthor(author);doc.setCreator('ShiftLedger');doc.setProducer(prod);doc.setCreationDate(now);doc.setModificationDate(now);
+ for(const k of ['Subject','Keywords'])doc.getInfoDict().delete(PDFName.of(k));
+ /* jsPDF trägt immer die 14 Standardschriften ein – die nicht eingebetteten entfernen */
+ const seen=new Set();for(const pg of doc.getPages()){const res=pg.node.Resources();const fd=res&&res.lookupMaybe(PDFName.of('Font'),PDFDict);if(!fd||seen.has(fd))continue;seen.add(fd);
+  for(const k of fd.keys()){const f=fd.lookupMaybe(k,PDFDict);if(f&&!f.has(PDFName.of('FontDescriptor'))&&!f.has(PDFName.of('DescendantFonts')))fd.delete(k)}}
+ if(xml)await doc.attach(new TextEncoder().encode(xml),'factur-x.xml',{mimeType:'text/xml',description:'Rechnungsdaten (ZUGFeRD / Factur-X)',creationDate:now,modificationDate:now,afRelationship:AFRelationship.Alternative});
+ const ctx=doc.context,iccRef=ctx.register(ctx.flateStream(icc,{N:3}));
+ doc.catalog.set(PDFName.of('OutputIntents'),ctx.obj([ctx.obj({Type:'OutputIntent',S:'GTS_PDFA1',OutputConditionIdentifier:PDFString.of('sRGB IEC61966-2.1'),Info:PDFString.of('sRGB IEC61966-2.1'),DestOutputProfile:iccRef})]));
+ const E=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const prop=(n,d)=>`<rdf:li rdf:parseType="Resource"><pdfaProperty:name>${n}</pdfaProperty:name><pdfaProperty:valueType>Text</pdfaProperty:valueType><pdfaProperty:category>external</pdfaProperty:category><pdfaProperty:description>${d}</pdfaProperty:description></rdf:li>`;
+ const xmp=`<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"><pdfaid:part>3</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance></rdf:Description>
+<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:format>application/pdf</dc:format><dc:title><rdf:Alt><rdf:li xml:lang="x-default">${E(title)}</rdf:li></rdf:Alt></dc:title>${author?`<dc:creator><rdf:Seq><rdf:li>${E(author)}</rdf:li></rdf:Seq></dc:creator>`:''}</rdf:Description>
+<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/"><xmp:CreatorTool>ShiftLedger</xmp:CreatorTool><xmp:CreateDate>${iso}</xmp:CreateDate><xmp:ModifyDate>${iso}</xmp:ModifyDate><xmp:MetadataDate>${iso}</xmp:MetadataDate></rdf:Description>
+<rdf:Description rdf:about="" xmlns:pdf="http://ns.adobe.com/pdf/1.3/"><pdf:Producer>${E(prod)}</pdf:Producer></rdf:Description>
+${xml?`<rdf:Description rdf:about="" xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#"><fx:DocumentType>INVOICE</fx:DocumentType><fx:DocumentFileName>factur-x.xml</fx:DocumentFileName><fx:Version>1.0</fx:Version><fx:ConformanceLevel>EN 16931</fx:ConformanceLevel></rdf:Description>
+<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#"><pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType="Resource"><pdfaSchema:schema>Factur-X PDFA Extension Schema</pdfaSchema:schema><pdfaSchema:namespaceURI>urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#</pdfaSchema:namespaceURI><pdfaSchema:prefix>fx</pdfaSchema:prefix><pdfaSchema:property><rdf:Seq>${prop('DocumentFileName','The name of the embedded XML document')}${prop('DocumentType','The type of the hybrid document in capital letters, e.g. INVOICE or ORDER')}${prop('Version','The actual version of the standard applying to the embedded XML document')}${prop('ConformanceLevel','The conformance level of the embedded XML document')}</rdf:Seq></pdfaSchema:property></rdf:li></rdf:Bag></pdfaExtension:schemas></rdf:Description>`:''}
+</rdf:RDF></x:xmpmeta>
+<?xpacket end="w"?>`;
+ doc.catalog.set(PDFName.of('Metadata'),ctx.register(ctx.stream(new TextEncoder().encode(xmp),{Type:'Metadata',Subtype:'XML'})));
+ const id=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+ ctx.trailerInfo.ID=ctx.obj([PDFHexString.of(id),PDFHexString.of(id)]);
+ return doc.save({useObjectStreams:false})}
+async function pdf(inv){
  if(!window.jspdf){toast('PDF-Modul lädt noch – bitte gleich erneut versuchen');return}
- const s=S(),{jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),L=20,R=190;
+ let R;try{R=await pdfAssets()}catch(e){toast('PDF-Bausteine konnten nicht geladen werden – bitte mit Internet erneut versuchen');return}
+ const s=S(),{jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4',compress:true}),L=20,R2=190,FN='Archivo',C=invCalc(inv);
+ d.addFileToVFS('archivo-400.ttf',R.r);d.addFont('archivo-400.ttf',FN,'normal');d.addFileToVFS('archivo-700.ttf',R.b);d.addFont('archivo-700.ttf',FN,'bold');
  const addr=(s.addr||'').split('\n').map(x=>x.trim()).filter(Boolean);
- d.setFont('helvetica','bold');d.setFontSize(13);d.text(s.name||'',R,24,{align:'right'});
- d.setFont('helvetica','normal');d.setFontSize(9);let y=30;
- for(const l of [...addr,s.phone,s.email,s.taxId?'St.-Nr. '+s.taxId:''].filter(Boolean)){d.text(l,R,y,{align:'right'});y+=4.5}
- d.setDrawColor(228,0,43);d.setLineWidth(1.2);d.line(L,14,R,14);
+ d.setFont(FN,'bold');d.setFontSize(13);d.text(s.name||'',R2,24,{align:'right'});
+ d.setFont(FN,'normal');d.setFontSize(9);let y=30;
+ for(const l of [...addr,s.phone,s.email,s.taxId?'St.-Nr. '+s.taxId:'',s.vatId?'USt-IdNr. '+s.vatId:''].filter(Boolean)){d.text(l,R2,y,{align:'right'});y+=4.5}
+ d.setDrawColor(228,0,43);d.setLineWidth(1.2);d.line(L,14,R2,14);
  d.setFontSize(7.5);d.setTextColor(110);d.text([s.name,...addr].filter(Boolean).join(' · '),L,50);d.setTextColor(0);
  d.setFontSize(11);y=57;for(const l of [inv.client,...(inv.addr||'').split(/\n|,\s*/)].filter(Boolean)){d.text(l.trim(),L,y);y+=5.5}
- d.setFont('helvetica','bold');d.setFontSize(20);d.text('Rechnung',L,100);
- d.setFont('helvetica','normal');d.setFontSize(10);
- const meta=[['Rechnungsnummer',inv.no],['Rechnungsdatum',de(inv.date)],...(inv.period?[['Leistungszeitraum',inv.period]]:[])];
+ d.setFont(FN,'bold');d.setFontSize(20);d.text('Rechnung',L,100);
+ d.setFont(FN,'normal');d.setFontSize(10);
+ const meta=[['Rechnungsnummer',inv.no],['Rechnungsdatum',de(inv.date)],...(inv.period?[['Leistungszeitraum',inv.period]]:[]),...(inv.ref?[['Ihre Referenz',inv.ref]]:[])];
  y=108;for(const[a,b]of meta){d.setTextColor(110);d.text(a,L,y);d.setTextColor(0);d.text(b,L+40,y);y+=5.5}
  y+=6;const cx=[L,L+10,135,150,170];
- const head=()=>{d.setFont('helvetica','bold');d.setFontSize(9);d.text('Pos.',cx[0],y);d.text('Beschreibung',cx[1],y);d.text('Menge',cx[2]+8,y,{align:'right'});d.text('Einzelpreis',cx[4]-2,y,{align:'right'});d.text('Gesamt',R,y,{align:'right'});d.setLineWidth(0.5);d.setDrawColor(0);d.line(L,y+2,R,y+2);y+=8;d.setFont('helvetica','normal');d.setFontSize(10)};
- head();let net=0;
- (inv.items||[]).forEach((p,i)=>{const lines=d.splitTextToSize(p.desc||'',cx[2]-cx[1]-4),h=lines.length*5;if(y+h>262){d.addPage();y=24;head()}
-  const t=p.qty*p.price;net+=t;d.text(String(i+1),cx[0],y);d.text(lines,cx[1],y);d.text(num(p.qty,2)+' '+(p.unit||''),cx[2]+8,y,{align:'right'});d.text(eur(p.price),cx[4]-2,y,{align:'right'});d.text(eur(t),R,y,{align:'right'});y+=h+2;d.setDrawColor(210);d.setLineWidth(0.2);d.line(L,y-3,R,y-3)});
+ const head=()=>{d.setFont(FN,'bold');d.setFontSize(9);d.text('Pos.',cx[0],y);d.text('Beschreibung',cx[1],y);d.text('Menge',cx[2]+8,y,{align:'right'});d.text('Einzelpreis',cx[4]-2,y,{align:'right'});d.text('Gesamt',R2,y,{align:'right'});d.setLineWidth(0.5);d.setDrawColor(0);d.line(L,y+2,R2,y+2);y+=8;d.setFont(FN,'normal');d.setFontSize(10)};
+ head();
+ C.lines.forEach((p,i)=>{const lines=d.splitTextToSize(p.desc||'',cx[2]-cx[1]-16),h=lines.length*5;if(y+h>262){d.addPage();y=24;head()}
+  d.text(String(i+1),cx[0],y);d.text(lines,cx[1],y);d.text(num(p.qty,2)+' '+(p.unit||''),cx[2]+8,y,{align:'right'});d.text(eur(p.price),cx[4]-2,y,{align:'right'});d.text(eur(p.amt),R2,y,{align:'right'});y+=h+2;d.setDrawColor(210);d.setLineWidth(0.2);d.line(L,y-3,R2,y-3)});
  if(y>235){d.addPage();y=24}
- y+=3;const tot=[];if(inv.ust==='19'){tot.push(['Nettobetrag',eur(net)],['Umsatzsteuer 19 %',eur(net*0.19)],['Rechnungsbetrag',eur(net*1.19)])}else tot.push(['Rechnungsbetrag',eur(net)]);
- tot.forEach(([a,b],i)=>{const last=i===tot.length-1;d.setFont('helvetica',last?'bold':'normal');d.setFontSize(last?12:10);d.text(a,105,y);d.text(b,R,y,{align:'right'});y+=last?7:5.5});
- d.setFont('helvetica','normal');d.setFontSize(10);y+=6;
- const txt=[inv.ust!=='19'?s.ustText:'',inv.note,`Bitte überweisen Sie den Betrag ${+s.due?'innerhalb von '+s.due+' Tagen ':''}unter Angabe der Rechnungsnummer${s.iban?' auf das unten genannte Konto':''}.`,'Vielen Dank für die Zusammenarbeit.'].filter(Boolean);
- for(const t of txt){const ls=d.splitTextToSize(t,R-L);d.text(ls,L,y);y+=ls.length*5+2}
- const pages=d.getNumberOfPages();for(let p=1;p<=pages;p++){d.setPage(p);d.setFontSize(8);d.setTextColor(110);d.setDrawColor(200);d.setLineWidth(0.2);d.line(L,280,R,280);
-  d.text([s.name,s.iban?'IBAN '+s.iban:'',s.bank,s.taxId?'St.-Nr. '+s.taxId:''].filter(Boolean).join('  ·  '),L,285);d.text(`Seite ${p}/${pages}`,R,285,{align:'right'});d.setTextColor(0)}
- save(`Rechnung_${inv.no.replace(/[^\w.-]+/g,'_')}.pdf`,d.output('blob'));
+ y+=3;const tot=C.vat?[['Nettobetrag',eur(C.net)],['Umsatzsteuer 19 %',eur(C.tax)],['Rechnungsbetrag',eur(C.gross)]]:[['Rechnungsbetrag',eur(C.gross)]];
+ tot.forEach(([a,b],i)=>{const last=i===tot.length-1;d.setFont(FN,last?'bold':'normal');d.setFontSize(last?12:10);d.text(a,105,y);d.text(b,R2,y,{align:'right'});y+=last?7:5.5});
+ d.setFont(FN,'normal');d.setFontSize(10);y+=6;
+ const txt=[!C.vat?s.ustText:'',inv.note,`Bitte überweisen Sie den Betrag ${+s.due?'innerhalb von '+s.due+' Tagen ':''}unter Angabe der Rechnungsnummer${s.iban?' auf das unten genannte Konto':''}.`,'Vielen Dank für die Zusammenarbeit.'].filter(Boolean);
+ for(const t of txt){const ls=d.splitTextToSize(t,R2-L);d.text(ls,L,y);y+=ls.length*5+2}
+ const pages=d.getNumberOfPages();for(let p=1;p<=pages;p++){d.setPage(p);d.setFont(FN,'normal');d.setFontSize(8);d.setTextColor(110);d.setDrawColor(200);d.setLineWidth(0.2);d.line(L,280,R2,280);
+  d.text([s.name,s.iban?'IBAN '+s.iban:'',s.bank,s.taxId?'St.-Nr. '+s.taxId:'',s.vatId?'USt-IdNr. '+s.vatId:''].filter(Boolean).join('  ·  '),L,285);d.text(`Seite ${p}/${pages}`,R2,285,{align:'right'});d.setTextColor(0)}
+ const name=`Rechnung_${inv.no.replace(/[^\w.-]+/g,'_')}.pdf`,x=s.erech!==false?ciiXml(inv,s):null;
+ let out=d.output('arraybuffer'),ok=false;
+ try{out=await pdfA3(out,inv,s,x&&!x.miss.length?x.xml:null,R.icc);ok=!!(x&&!x.miss.length)}catch(e){console.error(e)}
+ save(name,new Blob([out],{type:'application/pdf'}));
+ if(x&&x.miss.length)toast(`PDF ohne E-Rechnung erstellt – dafür fehlt: ${x.miss.join(', ')}`);
+ else if(ok)toast(`Heruntergeladen: ${name} (mit E-Rechnung)`);
 }
-
 const MIME={pdf:'application/pdf',csv:'text/csv;charset=utf-8',json:'application/json'};
 function save(filename,data){const blob=data instanceof Blob?data:new Blob([data],{type:MIME[filename.split('.').pop()]||'application/octet-stream'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('Heruntergeladen: '+filename)}
@@ -781,7 +863,7 @@ $('#bImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const a
 
 /* ---------- Start ---------- */
 calc();render();
-$('#pdfNote').textContent='PDFs entstehen direkt im Browser aus deinen Angaben in den Einstellungen.';
+$('#pdfNote').textContent=S().erech!==false?'PDFs entstehen direkt im Browser aus deinen Angaben in den Einstellungen und enthalten die E-Rechnung (ZUGFeRD, Profil EN 16931).':'PDFs entstehen direkt im Browser aus deinen Angaben in den Einstellungen.';
 $('#storeNote').textContent='Die Daten liegen immer auch in diesem Browser. Mit OneDrive werden sie zusätzlich in deinem OneDrive gespeichert und zwischen Geräten abgeglichen. Ohne OneDrive: regelmäßig ein Backup herunterladen.';
 navigator.storage?.persist?.().catch(()=>{});
 addEventListener('storage',e=>{if(e.key!==LS)return;items=new Map();try{for(const o of JSON.parse(e.newValue||'[]'))items.set(o.id,o);dead=JSON.parse(localStorage.getItem(LS+'.del')||'{}')}catch{}render()});
