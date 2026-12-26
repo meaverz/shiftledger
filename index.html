@@ -32,7 +32,7 @@ h1.logo{margin:0}
 #menu a[aria-current]{background:var(--tint);color:var(--red)}#menu a[aria-current] svg{color:var(--red)}
 #sideFoot{margin-top:auto;padding:14px 12px 4px;border-top:1px solid var(--line)}
 #sync{font-size:13px;color:var(--mute);display:block}
-#sync.warn{color:var(--red);font-weight:700}
+#sync.warn{color:var(--red);font-weight:700}#sync.act{cursor:pointer;text-decoration:underline;text-underline-offset:3px}#sync.act:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 #page{margin-left:248px;min-height:100vh}
 #top{display:none}
 #menuB{display:flex;align-items:center;justify-content:center;width:44px;padding:0;border:0;background:none;position:relative}#menuB svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
@@ -47,7 +47,6 @@ body:has(#sync.warn) #menuB::after{content:"";position:absolute;top:8px;right:8p
  #cur{color:var(--mute);font-weight:600}#cur::before{content:"/";margin:0 8px;color:var(--line)}
 }
 [hidden]{display:none!important}
-#sync.warn{color:var(--red);font-weight:700}
 .static{display:flex;align-items:center;min-height:44px;margin-top:4px;padding:10px;border-radius:4px;background:var(--grey);color:var(--ink);font-weight:500}
 .attcur{display:block;margin-top:6px}
 #attD{width:min(900px,96vw)}#attB img{display:block;max-width:100%;margin-top:12px}#attB iframe{display:block;width:100%;height:70vh;border:1px solid var(--line);margin-top:12px;background:#fff}
@@ -930,11 +929,11 @@ function merge(remote){
 function odStatus(){
  const el=$('#sync'),t=odGet();let txt,warn=false;
  if(!t){txt='Auf diesem Gerät gespeichert'}
- else if(odNeed){txt='OneDrive: Anmeldung nötig';warn=true}
+ else if(odNeed){txt='OneDrive: Anmeldung nötig – hier antippen';warn=true}
  else if(odBusy||odTimer){txt='OneDrive: speichert …'}
  else if(odErr){txt=navigator.onLine?'OneDrive: Fehler':'Offline – wird später abgeglichen';warn=navigator.onLine}
  else txt=odLast?`OneDrive ✓ ${odLast}`:'OneDrive verbunden';
- el.textContent=txt;el.classList.toggle('warn',warn);
+ el.textContent=txt;el.classList.toggle('warn',warn);const act=!!(t&&odNeed);el.classList.toggle('act',act);if(act){el.setAttribute('role','button');el.tabIndex=0;el.title='Jetzt bei OneDrive anmelden'}else{el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('title')}
  const id=odClient(),box=$('#odInfo');
  $('#odSetup').hidden=!!OD_CLIENT_DEFAULT;
  $('#odConn').hidden=!id||(t&&!odNeed);$('#odNow').hidden=!t||odNeed;$('#odOff').hidden=!t;
@@ -972,6 +971,7 @@ async function odSync(){
  finally{odBusy=false;odStatus();if(odAgain){odAgain=false;odSchedule()}}
 }
 $('#odConn').onclick=()=>{sessionStorage.removeItem('od.silent');odLogin(false)};
+{const go=e=>{if(!$('#sync').classList.contains('act'))return;if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();sessionStorage.removeItem('od.silent');odLogin(false)};$('#sync').addEventListener('click',go);$('#sync').addEventListener('keydown',go)}
 $('#odNow').onclick=()=>odSync();
 $('#odOff').onclick=()=>{odSet(null);odNeed=false;odLast='';odErr='';odStatus();toast('OneDrive getrennt – die Daten bleiben auf diesem Gerät')};
 $('#odId').value=odClient();
