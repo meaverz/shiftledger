@@ -442,7 +442,8 @@ $('#jNew').onclick=()=>showJobs(true,false);$('#jNewSim').onclick=()=>showJobs(t
 $('#jBack').onclick=()=>{resetJob();showJobs(false)};$('#mSim').onclick=()=>setMode(true);
 const tMin=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+(m||0)};
 /* Ende vor oder gleich Beginn = Folgetag. p = geplante Stunden: endet ein langer Dienst kurz nach Beginn, ist der übernächste Morgen gemeint (Überstunden) */
-const hDiff=(a,b,p=0)=>{if(!a||!b)return 0;let d=tMin(b)-tMin(a);if(d<=0)d+=1440;if(p&&d<p*30)d+=1440;return d/60};
+/* Schichtdauer: Ende vor/gleich Beginn = Folgetag; unter 2 Std. gilt als 24 Std. + Rest (z. B. 07:00–07:15 = 24:15 Std.) */
+const hDiff=(a,b,p=0)=>{if(!a||!b)return 0;let d=tMin(b)-tMin(a);if(d<=0)d+=1440;if(d<120||(p&&d<p*30))d+=1440;return d/60};
 const hFmt=h=>num(h,2)+' h';
 /* Vergütung: hs = tatsächliche Stunden je Schicht, ps = geplante Stunden je Schicht. Überstunden = Mehr gegenüber dem Plan */
 function payCalc(pay,rate,ot,hs,ps){const own=ot!=null&&ot!=='',n=hs.length,hours=hs.reduce((a,b)=>a+b,0);let otH=0,otAmt=0;
@@ -456,7 +457,7 @@ const jobTimes=j=>jobShifts(j).map(x=>de(x.d).slice(0,6)+(x.s?` ${x.s}–${x.e}`
 const jobDesc=j=>{const ps=jobShifts(j).map(x=>x.p);return ps.every(p=>Math.abs(p-ps[0])<0.01)?`${ps.length} × ${num(ps[0],2)} h`:`${ps.length} Schichten · ${hFmt(ps.reduce((a,b)=>a+b,0))}`};
 function syncTimes(){const f=$('#jFrom').value,t=$('#jTo').value;for(const r of $$('#dates .shr')){const [a,b]=r.querySelectorAll('input[type=time]');if(a.dataset.m!=='1')a.value=f;if(b.dataset.m!=='1')b.value=t}rowH()}
 function rowH(){for(const r of $$('#dates .shr')){const [a,b]=r.querySelectorAll('input[type=time]'),h=hDiff(a.value,b.value);r.querySelector('.h').textContent=h?hFmt(h):''}
- const f=$('#jFrom').value,t=$('#jTo').value,d=hDiff(f,t);$('#jDur').textContent=d?`Dauer je Schicht: ${hFmt(d)}`+(tMin(t)<=tMin(f)?' (Ende am Folgetag)':''):''}
+ const f=$('#jFrom').value,t=$('#jTo').value,d=hDiff(f,t);$('#jDur').textContent=d?`Dauer je Schicht: ${hFmt(d)}`+(d>=24||tMin(t)<=tMin(f)?' (Ende am Folgetag)':''):''}
 $('#jFrom').addEventListener('input',()=>{syncTimes();ratePh()});
 $('#jTo').addEventListener('input',()=>{syncTimes();ratePh()});
 $('#dates').addEventListener('input',e=>{if(e.target.type==='time')e.target.dataset.m='1';rowH()});

@@ -1,5 +1,5 @@
 // Offline-Cache für ShiftLedger. Bei Änderungen an den Dateien VERSION erhöhen.
-const VERSION = 'shiftledger-v21';
+const VERSION = 'shiftledger-v22';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'vendor/jspdf.umd.min.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'fonts/archivo.woff2',
   'vendor/pdf-lib.min.js', 'vendor/srgb.icc', 'fonts/archivo-400.ttf', 'fonts/archivo-700.ttf'];
